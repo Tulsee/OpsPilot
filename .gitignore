@@ -19,3 +19,4 @@ data/truth/
 *.joblib
 node_modules/
 frontend/dist/
+data/manifests/
