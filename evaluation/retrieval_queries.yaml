@@ -1,0 +1,29 @@
+# Symptom-style queries, not runbook titles. Grades: 2 = directly applicable, 1 = useful context.
+# dev is for tuning; test is only scored once settings are frozen.
+version: "1"
+as_of: 2026-12-01T10:00:00Z
+queries:
+  - {id: d01, split: dev, kind: code, services: [orders], text: "POOL_WAIT_TIMEOUT HTTP_503 orders", relevant: {runbook-db-pool: 2, arch-request-path: 1}}
+  - {id: d02, split: dev, kind: paraphrase, services: [orders], text: "requests stuck waiting to get a database connection", relevant: {runbook-db-pool: 2, runbook-slow-query: 1}}
+  - {id: d03, split: dev, kind: paraphrase, services: [orders], text: "SQL statement takes much longer than usual to finish", relevant: {runbook-slow-query: 2, runbook-db-pool: 1}}
+  - {id: d04, split: dev, kind: code, services: [orders, payments], text: "DEPENDENCY_ERROR payments status 503 AUTHORIZATION_UNAVAILABLE", relevant: {runbook-dependency-errors: 2, runbook-payment-limits: 1, runbook-error-triage: 1}}
+  - {id: d05, split: dev, kind: paraphrase, services: [orders, payments], text: "authorization call to payment service became slow, everything else normal", relevant: {runbook-dependency-latency: 2, pm-lab-payments-slowdown: 2, runbook-latency-triage: 1}}
+  - {id: d06, split: dev, kind: code, services: [orders], text: "ORDER_VALIDATION_ERROR after version 1.4.0", relevant: {runbook-release-regression: 2, runbook-error-triage: 1}}
+  - {id: d07, split: dev, kind: paraphrase, services: [orders], text: "too many incoming orders and work is piling up", relevant: {runbook-queueing: 2, runbook-healthy-burst: 1}}
+  - {id: d08, split: dev, kind: paraphrase, services: [orders], text: "graphs went blank for the service but log lines still arrive", relevant: {runbook-telemetry-gap: 2, arch-telemetry: 1}}
+  - {id: d09, split: dev, kind: paraphrase, services: [gateway], text: "traffic is twice as high yet users see normal response times", relevant: {runbook-healthy-burst: 2, runbook-queueing: 1}}
+  - {id: d10, split: dev, kind: no_answer, services: [orders], text: "how to rotate TLS certificates", relevant: {}}
+  - {id: t01, split: test, kind: code, services: [orders], text: "SLOW_QUERY warnings db.query span", relevant: {runbook-slow-query: 2, runbook-db-pool: 1}}
+  - {id: t02, split: test, kind: code, services: [gateway, orders], text: "UPSTREAM_ERROR HTTP_502 at gateway", relevant: {runbook-dependency-errors: 2, arch-request-path: 1, runbook-error-triage: 1}}
+  - {id: t03, split: test, kind: code, services: [payments], text: "AUTHORIZATION_UNAVAILABLE", relevant: {runbook-payment-limits: 2, runbook-dependency-errors: 2}}
+  - {id: t04, split: test, kind: code, services: [gateway], text: "HTTP_504 from orders", relevant: {runbook-timeouts: 2, runbook-error-triage: 1}}
+  - {id: t05, split: test, kind: paraphrase, services: [orders], text: "failures began right after we shipped a new build", relevant: {runbook-release-regression: 2}}
+  - {id: t06, split: test, kind: paraphrase, services: [orders], text: "connections to storage are exhausted and callers give up", relevant: {runbook-db-pool: 2}}
+  - {id: t07, split: test, kind: paraphrase, services: [orders], text: "which part of the request is responsible for the slowdown", relevant: {runbook-latency-triage: 2, runbook-trace-reading: 2}}
+  - {id: t08, split: test, kind: paraphrase, services: [payments, orders], text: "downstream service answers slowly and the caller inherits the delay", relevant: {runbook-dependency-latency: 2, pm-lab-payments-slowdown: 1, runbook-latency-triage: 1}}
+  - {id: t09, split: test, kind: paraphrase, services: [orders], text: "scraper no longer collects numbers, status of service unclear", relevant: {runbook-telemetry-gap: 2}}
+  - {id: t10, split: test, kind: paraphrase, services: [orders], text: "arrival rate above what the service can process, backlog growing", relevant: {runbook-queueing: 2}}
+  - {id: t11, split: test, kind: paraphrase, services: [gateway], text: "clients repeat failed calls and multiply the load", relevant: {runbook-retry-amplification: 2}}
+  - {id: t12, split: test, kind: paraphrase, services: [orders], text: "two explanations fit and we cannot tell them apart", relevant: {runbook-evidence-collection: 2}}
+  - {id: t13, split: test, kind: paraphrase, services: [payments], text: "RAM usage keeps increasing over the day", relevant: {runbook-memory-pressure: 2}}
+  - {id: t14, split: test, kind: no_answer, services: [orders], text: "office wifi password reset procedure", relevant: {}}
