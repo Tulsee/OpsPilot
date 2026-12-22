@@ -1,0 +1,195 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, newKey, type Incident, type IncidentDetail, type Run, type Services } from "./api";
+import { DISPOSITIONS, SIGNALS, utcTime, words } from "./format";
+import { Signals } from "./Signals";
+import { Loaded, Problem, Status, useApi, When } from "./ui";
+
+// datetime-local inputs are used as UTC; labels say so.
+const toInput = (iso: string) => new Date(iso).toISOString().slice(0, 19);
+const fromInput = (v: string) => new Date(`${v}Z`).toISOString();
+
+function ManualForm({ close }: { close: () => void }) {
+  const runs = useApi<{ items: Run[] }>("/runs");
+  const services = useApi<Services>("/services");
+  const go = useNavigate();
+  const [runId, setRun] = useState("");
+  const [title, setTitle] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const run = runs.data?.items.find((r) => r.run_id === runId) ?? runs.data?.items[0];
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const create = useMutation({
+    mutationFn: () => api<Incident>("/incidents", { method: "POST", body: { run_id: run!.run_id, services: picked, title, start: fromInput(start || toInput(run!.start!)), end: fromInput(end || toInput(run!.end!)) } }),
+    onSuccess: (i) => go(`/incidents/${i.incident_id}`),
+  });
+  if (!run?.start || !run.end) return <p className="notice">Ingest a recording before creating an incident.</p>;
+  return (
+    <form className="panel form" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+      <h2>Create an incident</h2>
+      <label>What was reported <input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label>Recording <select value={run.run_id} onChange={(e) => { setRun(e.target.value); setStart(""); setEnd(""); }}>{runs.data!.items.map((r) => <option key={r.run_id}>{r.run_id}</option>)}</select></label>
+      <fieldset>
+        <legend>Affected services</legend>
+        {services.data?.items.map((s) => (
+          <label key={s.id} className="check"><input type="checkbox" checked={picked.includes(s.id)} onChange={() => setPicked(picked.includes(s.id) ? picked.filter((p) => p !== s.id) : [...picked, s.id])} /> {s.id}</label>
+        ))}
+      </fieldset>
+      <label>Start (UTC) <input type="datetime-local" step={1} value={start || toInput(run.start)} min={toInput(run.start)} max={toInput(run.end)} onChange={(e) => setStart(e.target.value)} /></label>
+      <label>End (UTC) <input type="datetime-local" step={1} value={end || toInput(run.end)} min={toInput(run.start)} max={toInput(run.end)} onChange={(e) => setEnd(e.target.value)} /></label>
+      {create.error && <Problem error={create.error} />}
+      <div className="actions">
+        <button className="primary" disabled={!picked.length || create.isPending}>Create incident</button>
+        <button type="button" onClick={close}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+export function Incidents() {
+  const [status, setStatus] = useState("");
+  const [severity, setSeverity] = useState("");
+  const [service, setService] = useState("");
+  const [creating, setCreating] = useState(false);
+  const services = useApi<Services>("/services");
+  const q = new URLSearchParams(Object.entries({ status, severity, service }).filter(([, v]) => v));
+  const list = useApi<{ items: Incident[]; total: number }>(`/incidents?${q}`, 5000);
+  const pick = (label: string, value: string, set: (v: string) => void, options: string[]) => (
+    <label>{label} <select value={value} onChange={(e) => set(e.target.value)}><option value="">Any</option>{options.map((o) => <option key={o} value={o}>{words(o)}</option>)}</select></label>
+  );
+  return (
+    <>
+      <div className="title"><h1>Incidents</h1>{!creating && <button onClick={() => setCreating(true)}>Create incident</button>}</div>
+      {creating && <ManualForm close={() => setCreating(false)} />}
+      <div className="filters">
+        {pick("Status", status, setStatus, ["OPEN", "ACKNOWLEDGED", "REOPENED", "RESOLVED"])}
+        {pick("Severity", severity, setSeverity, ["low", "medium", "high"])}
+        {pick("Service", service, setService, services.data?.items.map((s) => s.id) ?? [])}
+      </div>
+      <Loaded query={list}>
+        {(d) => !d.items.length ? <p className="empty">No incidents match. Change the filters, or create an incident from a customer report.</p> : (
+          <div className="scroll">
+            <table className="wide">
+              <thead><tr><th>Incident</th><th>Severity</th><th>Services</th><th>Began</th><th>Status</th><th>Latest investigation</th></tr></thead>
+              <tbody>
+                {d.items.map((i) => {
+                  const v = i.latest_investigation as { investigation_id: string; status: string; disposition: string | null } | null;
+                  return (
+                    <tr key={i.incident_id}>
+                      <td><Link to={`/incidents/${i.incident_id}`}>{i.incident_id}</Link><br />{i.title}</td>
+                      <td><Status value={i.severity} /></td><td>{i.services.join(", ")}</td><td><When at={i.start} /></td><td><Status value={i.status} /></td>
+                      <td>{v ? <Link to={`/investigations/${v.investigation_id}`}>{v.disposition ? DISPOSITIONS[v.disposition]?.[0] : words(v.status)}</Link> : <span className="soft">Not started</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Loaded>
+    </>
+  );
+}
+
+function StartInvestigation({ d }: { d: IncidentDetail }) {
+  const [mode, setMode] = useState("agentic");
+  const [cutoff, setCutoff] = useState(toInput(d.default_cutoff));
+  const [key] = useState(newKey); // stable, so a double click cannot queue twice
+  const go = useNavigate();
+  const start = useMutation({
+    mutationFn: () => api<{ investigation_id: string }>(`/incidents/${d.incident_id}/investigations`, { method: "POST", key: `${key}-${mode}-${cutoff}`, body: { mode, as_of: fromInput(cutoff) } }),
+    onSuccess: (r) => go(`/investigations/${r.investigation_id}`),
+  });
+  return (
+    <form className="panel form" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
+      <h2>Investigate</h2>
+      <label>Evidence cutoff (UTC)
+        <input type="datetime-local" step={1} value={cutoff} min={toInput(d.start)} max={toInput(d.interval.cutoff_max!)} onChange={(e) => setCutoff(e.target.value)} />
+      </label>
+      <p className="soft">Only measurements that had arrived by this time are used.</p>
+      <label>Method
+        <select value={mode} onChange={(e) => setMode(e.target.value)}>
+          <option value="agentic">Local model picks the checks</option>
+          <option value="playbook">Fixed checks, no model</option>
+        </select>
+      </label>
+      {start.error && <Problem error={start.error} />}
+      <button className="primary" disabled={start.isPending}>Start investigation</button>
+    </form>
+  );
+}
+
+export function IncidentPage() {
+  const { id } = useParams();
+  const query = useApi<IncidentDetail>(`/incidents/${id}`, 5000);
+  const client = useQueryClient();
+  const [note, setNote] = useState("");
+  const act = useMutation({
+    mutationFn: (a: { action: string; version: number }) => api(`/incidents/${id}/${a.action}`, { method: "POST", body: a.action === "resolve" ? { version: a.version, note } : { version: a.version } }),
+    onSettled: () => client.invalidateQueries({ queryKey: [`/incidents/${id}`] }),
+  });
+  return (
+    <Loaded query={query}>
+      {(d) => {
+        const open = d.status !== "RESOLVED";
+        return (
+          <>
+            <p><Link to="/incidents">All incidents</Link></p>
+            <div className="title"><h1>{d.incident_id}: {d.title}</h1><Status value={d.status} /></div>
+            <p className="soft">Began <When at={d.start} />, last seen <When at={d.last_seen} />. Severity {d.severity}. {d.origin === "manual" ? "Created by an engineer." : "Opened by a detector."}</p>
+            <div className="split">
+              <div>
+                <section>
+                  <h2>Measurements</h2>
+                  <Signals runId={d.run_id} services={Object.keys(d.topology)} start={d.interval.data_start!} end={d.interval.data_end!} band={[Date.parse(d.start), Date.parse(d.last_seen)]} bandLabel="Incident interval" />
+                </section>
+                <section>
+                  <h2>Alerts</h2>
+                  {!d.alerts.length ? <p className="empty">No detector alert covers this incident.</p> : (
+                    <div className="scroll"><table><thead><tr><th>Began (UTC)</th><th>Service</th><th>Signal</th><th>Severity</th></tr></thead><tbody>
+                      {(d.alerts as Record<string, string>[]).map((a) => <tr key={a.alert_id}><td>{utcTime(a.start!)}</td><td>{a.service}</td><td>{SIGNALS[a.metric!] ?? words(a.signal!)}</td><td><Status value={a.severity!} /></td></tr>)}
+                    </tbody></table></div>
+                  )}
+                </section>
+              </div>
+              <aside>
+                <StartInvestigation key={d.incident_id} d={d} />
+                <section>
+                  <h2>Investigations</h2>
+                  {!d.investigations.length ? <p className="soft">None yet.</p> : (
+                    <ul className="plain">{(d.investigations as Record<string, string>[]).map((v) => <li key={v.investigation_id}><Link to={`/investigations/${v.investigation_id}`}>{v.disposition ? DISPOSITIONS[v.disposition]?.[0] : words(v.status!)}</Link> <span className="soft">cutoff {utcTime(v.as_of!)}, {v.mode}</span></li>)}</ul>
+                  )}
+                </section>
+                <section>
+                  <h2>Who calls whom</h2>
+                  <ul className="plain">{Object.entries(d.topology).map(([s, deps]) => <li key={s} className={d.services.includes(s) ? "affected" : ""}><strong>{s}</strong> {deps.length ? `calls ${deps.join(", ")}` : "calls nothing"}{d.services.includes(s) && " (affected)"}</li>)}</ul>
+                </section>
+                <section>
+                  <h2>Recent changes</h2>
+                  {!d.changes.length ? <p className="soft">No release was recorded.</p> : <ul className="plain">{(d.changes as Record<string, string>[]).map((c) => <li key={c.version! + c.at}>{utcTime(c.at!)} {c.service} {c.version}: {c.summary}</li>)}</ul>}
+                </section>
+                {open && (
+                  <section>
+                    <h2>Incident record</h2>
+                    <div className="actions">
+                      {d.status !== "ACKNOWLEDGED" && <button onClick={() => act.mutate({ action: "acknowledge", version: d.version })}>Acknowledge</button>}
+                    </div>
+                    <label>Resolution note <textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+                    <button onClick={() => act.mutate({ action: "resolve", version: d.version })}>Mark resolved</button>
+                    <p className="soft">This updates the record only.</p>
+                    {act.error && <Problem error={act.error} />}
+                  </section>
+                )}
+                <section>
+                  <h2>History</h2>
+                  <ul className="plain">{(d.events as Record<string, string>[]).map((e, i) => <li key={i}>{words(e.kind!)} by {e.actor}</li>)}</ul>
+                </section>
+              </aside>
+            </div>
+          </>
+        );
+      }}
+    </Loaded>
+  );
+}
