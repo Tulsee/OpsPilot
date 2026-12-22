@@ -18,7 +18,9 @@ from opspilot.detection.features import FeatureRow
 from opspilot.detection.replay import replay_run
 from opspilot.detection.rules import RuleDetector
 from opspilot.incidents.manager import IncidentManager
+from opspilot.ingestion.live import LiveMonitor
 from opspilot.ingestion.pipeline import IngestResult, ingest_manifest
+from opspilot.ingestion.prometheus import PrometheusClient
 from opspilot.ingestion.templates import LogTemplater
 from opspilot.jobs.queue import JobQueue
 from opspilot.jobs.worker import Worker
@@ -76,10 +78,19 @@ class Runtime:
                 self.agent_config, self.policy, self.steps.spend_model_call,
                 self.steps.remaining_seconds, st.llm_context_tokens, st.llm_timeout_seconds,
             )  # fmt: skip
+        self.live: LiveMonitor | None = None
         st.checkpoint_db.parent.mkdir(parents=True, exist_ok=True)
         self._checkpoints = sqlite3.connect(str(st.checkpoint_db), check_same_thread=False)
         self.graph = build_graph(self.steps, SqliteSaver(self._checkpoints))
         self.worker = Worker(self.queue, self.graph, self.index, st.knowledge_dir)
+
+    def start_background(self) -> None:
+        """Start the investigation worker and, when configured, live monitoring."""
+        self.worker.start()
+        if self.settings.prometheus_url:
+            client = PrometheusClient(self.settings.prometheus_url, self.catalog)
+            self.live = LiveMonitor(self.engine, self.catalog, self.detection, client)
+            self.live.start()
 
     def ingest(self, manifest: Path) -> IngestResult:
         require_space(self.settings.data_root)
@@ -98,6 +109,8 @@ class Runtime:
 
     def close(self) -> None:
         self.worker.stop()
+        if self.live:
+            self.live.stop()
         self.index.close()
         self._checkpoints.close()
         self.engine.dispose()

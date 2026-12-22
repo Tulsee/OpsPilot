@@ -12,6 +12,7 @@ class _Metrics:
         r = self.registry = CollectorRegistry()
         self.records = Counter("opspilot_ingested_records", "Stored records", registry=r)
         self.rejected = Counter("opspilot_rejected_records", "Quarantined records", registry=r)
+        self.source_up = Gauge("opspilot_metric_source_up", "Live source reachable", registry=r)
         self.windows = Counter("opspilot_detector_windows", "Feature windows processed", registry=r)
         self.investigations = Counter(
             "opspilot_investigations", "Finished runs", ["status", "disposition"], registry=r

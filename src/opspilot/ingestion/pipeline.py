@@ -6,7 +6,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 from sqlalchemy import Engine, delete, insert
@@ -138,8 +138,17 @@ def _reason(exc: ValidationError) -> str:
     return f"{where}:{err['type']}"[:80]
 
 
+class RunScope(NamedTuple):
+    run_id: str
+    environment: str
+
+
 def normalise(
-    kind: Kind, raw: Row, manifest: Manifest, catalog: Catalog, templater: LogTemplater | None
+    kind: Kind,
+    raw: Row,
+    manifest: Manifest | RunScope,
+    catalog: Catalog,
+    templater: LogTemplater | None,
 ) -> Row:
     """Return a storable row or raise BadRecord with a content-free reason."""
     if raw.get("run_id") != manifest.run_id:

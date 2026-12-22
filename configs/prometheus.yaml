@@ -1,0 +1,9 @@
+# Scrapes the monitored lab services (`uv run python -m lab.runner serve`).
+# In Compose the lab runs on the host. For a native Prometheus use prometheus.local.yaml.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: lab
+    honor_labels: true
+    static_configs:
+      - targets: ["host.docker.internal:8101", "host.docker.internal:8102", "host.docker.internal:8103"]

@@ -82,6 +82,8 @@ def _readiness(rt: Runtime) -> tuple[bool, dict[str, str]]:
         checks["disk"] = "ok"
     except StorageLow:
         checks["disk"] = "low"
+    if rt.live:
+        checks["prometheus"] = "ok" if rt.live.state.available else "degraded"
     provider = getattr(rt.steps.model, "provider", None)
     if provider is None:
         checks["model"] = "disabled"
@@ -103,7 +105,7 @@ def create_app(
         rt = runtime or Runtime(st)
         app.state.runtime = rt
         if start_worker:
-            rt.worker.start()
+            rt.start_background()
         yield
         rt.close()
 

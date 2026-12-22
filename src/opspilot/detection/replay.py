@@ -85,6 +85,41 @@ class PersistenceFilter:
         return out
 
 
+class StreamingDetector:
+    """Detection state shared by recorded replay and live monitoring, one window at a time."""
+
+    def __init__(
+        self,
+        engine: Engine,
+        catalog: Catalog,
+        run_id: str,
+        detectors: Sequence[Detector],
+        cfg: DetectionConfig,
+    ) -> None:
+        self.manager = IncidentManager(engine, catalog, cfg)
+        self.persistence = PersistenceFilter(cfg)
+        self.catalog, self.run_id, self.detectors = catalog, run_id, detectors
+        self.history: dict[str, list[FeatureRow]] = defaultdict(list)
+        self.touched: list[str] = []
+
+    def step(self, rows: Sequence[FeatureRow], record: bool = True) -> None:
+        """Process one window of every service. record=False only rebuilds state."""
+        abnormal: set[str] = set()
+        for row in rows:
+            self.history[row.service] = [*self.history[row.service][-9:], row]
+            findings = [f for d in self.detectors for f in d.detect(row)]
+            if findings:
+                abnormal.add(row.service)
+            for finding, episode in self.persistence.step(row.service, findings):
+                if not record:
+                    continue
+                incident = self.manager.record(self.catalog.environment, finding, episode)
+                if incident not in self.touched:
+                    self.touched.append(incident)
+        if record and rows:
+            self.manager.observe_window(self.run_id, rows[0].end, abnormal)
+
+
 def replay_run(
     engine: Engine,
     catalog: Catalog,
@@ -96,21 +131,10 @@ def replay_run(
     """Replay a recorded session in event-time order. Safe to repeat."""
     rows = rows or build_features(TelemetryRepository(engine), catalog, run_id, cfg.window_seconds)
     store_features(engine, rows)
-    manager = IncidentManager(engine, catalog, cfg)
-    persistence = PersistenceFilter(cfg)
-    touched: list[str] = []
+    detector = StreamingDetector(engine, catalog, run_id, detectors, cfg)
     windows: dict[datetime, list[FeatureRow]] = defaultdict(list)
     for r in rows:
         windows[r.start].append(r)
     for start in sorted(windows):
-        abnormal: set[str] = set()
-        for row in windows[start]:
-            findings = [f for d in detectors for f in d.detect(row)]
-            if findings:
-                abnormal.add(row.service)
-            for finding, episode in persistence.step(row.service, findings):
-                incident = manager.record(catalog.environment, finding, episode)
-                if incident not in touched:
-                    touched.append(incident)
-        manager.observe_window(run_id, windows[start][0].end, abnormal)
-    return touched
+        detector.step(windows[start])
+    return detector.touched

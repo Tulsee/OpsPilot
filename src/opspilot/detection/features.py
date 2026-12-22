@@ -63,12 +63,13 @@ def compute_window(
     end: datetime,
     lateness_seconds: int = 15,
     history: list[FeatureRow] | None = None,
+    as_of: datetime | None = None,
 ) -> FeatureRow:
-    """Compute features exactly as they were knowable when the window closed."""
+    """Compute features as they were knowable when the window closed, or at a later `as_of`."""
     scope = TelemetryScope(
         run_id=run_id,
         environment=catalog.environment,
-        as_of=end + timedelta(seconds=lateness_seconds),
+        as_of=as_of or end + timedelta(seconds=lateness_seconds),
     )
     entry = catalog.service(service)
     f: dict[str, float | None] = {}

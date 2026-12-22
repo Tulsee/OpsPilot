@@ -114,6 +114,8 @@ def test_cli_errors_are_actionable(env, capsys):
 
 def test_installed_command_finds_the_lab(env):
     exe = Path(sys.executable).parent / "opspilot"
-    r = subprocess.run([exe, "demo", "--scenario", "S00"], capture_output=True, text=True, timeout=120)
+    r = subprocess.run(
+        [exe, "demo", "--scenario", "S00"], capture_output=True, text=True, timeout=120
+    )
     assert r.returncode == 0, r.stderr[-500:]
     assert "incidents none" in r.stdout
