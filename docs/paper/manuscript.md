@@ -89,8 +89,8 @@ token context, on a 4-core laptop CPU with 16.9 GB RAM. An abstention on an answ
 output that names any cause counts as a claimed diagnosis. We report counts with 95%
 Wilson intervals and paired bootstrap intervals over runs. The run is the independent unit.
 
-Before scoring, we fixed the variants, budgets, prompts and metrics. The test split was scored once at the recorded
-commit.
+Before scoring, we fixed the variants, budgets, prompts and metrics. The main results are the first
+scoring of the test split. A second scoring with the same settings measures repeatability only.
 
 ## 6. Results
 
@@ -109,7 +109,12 @@ a citation exists would therefore have caught almost nothing.
 accuracy clearly; every interval includes zero. In a separate experiment on 11 runs, a runbook picked with knowledge of
 the answer raised it from 1 of 7 to 4 of 7. Normal retrieval did not.
 
-**Cost.** Median time was 0.29 seconds for A0 and 34.5 for A5, with a 95th percentile of 89 seconds.
+**Repeatability.** A second full run gave the same first cause and verdict for A0 and A5 in all 44 runs. A2 to A4
+changed their first cause in 1 to 3 runs and their list of causes in 15 to 19, at temperature 0. Correct first causes
+stayed at 4 or 5 of 28 for A1 to A4, and false confident claims at 12 of 12.
+
+**Cost.** Median time was 0.29 seconds for A0 and 34.5 for A5, with a 95th percentile of 89 seconds. In the repeat
+A5 took 26.5 and 49 seconds.
 
 ![Accuracy against time](../images/evaluation/quality-vs-latency.svg)
 

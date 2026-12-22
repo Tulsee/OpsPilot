@@ -19,6 +19,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import timedelta
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -350,6 +351,37 @@ def hardware() -> dict[str, Any]:
     }  # fmt: skip
 
 
+def model_info(model: str) -> dict[str, Any] | None:
+    """Digest and quantisation as the local model server reports them. None when it is not running."""
+    try:
+        base = "http://127.0.0.1:11434/api"
+        tags = httpx.get(f"{base}/tags", timeout=5).json()["models"]
+        version = httpx.get(f"{base}/version", timeout=5).json()["version"]
+    except (httpx.HTTPError, KeyError, ValueError):
+        return None
+    found = next((x for x in tags if x["name"] == model), None)
+    if found is None:
+        return None
+    quantization = found.get("details", {}).get("quantization_level")
+    return {"digest": found["digest"], "quantization": quantization, "ollama": version}
+
+
+def packages() -> dict[str, str]:
+    names = (
+        "langgraph",
+        "qdrant-client",
+        "sentence-transformers",
+        "scikit-learn",
+        "drain3",
+        "torch",
+    )
+    out = {"python": platform.python_version()}
+    for n in names:
+        with contextlib.suppress(metadata.PackageNotFoundError):
+            out[n] = metadata.version(n)
+    return out
+
+
 def _git(*args: str) -> str:
     command = ["git", *args]
     done = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
@@ -396,7 +428,8 @@ def run_experiments(
         json.dumps(
             {"experiment": exp.model_dump(), "config_sha256": digest, "split": split_name,
              "commit": _git("rev-parse", "HEAD"), "dirty": bool(_git("status", "--porcelain", "-uno")),
-             "index_version": bench.index_version, "runs": runs, "hardware": hardware()}, indent=1),
+             "index_version": bench.index_version, "runs": runs, "hardware": hardware(),
+             "model": model_info(exp.llm.model), "packages": packages()}, indent=1),
         encoding="utf-8",
     )  # fmt: skip
     done: dict[str, set[str]] = defaultdict(set)

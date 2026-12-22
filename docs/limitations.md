@@ -30,6 +30,8 @@
 - Only Prometheus metrics are read live. Logs and traces need a recorded run.
 - The adapter was tested with Prometheus 3.5.0 in a container, scraping the live lab through one injected
   fault. It has not run for days or against a production server.
+- No check was made against the OpenTelemetry Demo, a larger public system. It was left out because it needs
+  about all the memory that is free on the development laptop.
 - An incident that is open at midnight UTC starts again in the next day's run.
 
 ## Operation

@@ -34,7 +34,9 @@ written by someone else or real incidents.
 - **Cutoff:** two minutes after the first alert could be seen, equal for every method. If nothing was detected, a fixed
   interval was used. Later data is not visible.
 - **Tuning:** only on training and development runs. One change came from development results: skipped standard checks
-  now run automatically when no cause is supported. The test split was scored once, at the commit in the manifest.
+  now run automatically when no cause is supported. The results below come from the first scoring of the
+  test split. It was scored a second time only to measure repeatability, with nothing tuned in between.
+- **Model:** qwen3.5:0.8b, digest `f3817196d142`, Q8_0, Ollama 0.40.16.
 - **Budgets:** 12 tool calls, 2 planning rounds, 5 model calls, 180 seconds, 4,096 context tokens, temperature 0.
 
 | Method | Evidence | Model | Gate |
@@ -52,6 +54,20 @@ that lists several candidates, which is why the top-three column is shown too.
 Metric definitions and label rules: [annotation guide](../evaluation/annotation_guide.md). A kit for blinded human ratings is ready but unused:
 [evaluation/human_review](../evaluation/human_review/README.md). Intervals are 95% Wilson
 intervals; paired differences use a bootstrap over runs.
+
+## Release targets
+
+The plan set these provisional targets before any result existed.
+
+| Target | Result on held-out runs | Met |
+|---|---|---|
+| Correct cause in the top three, at least 80% | A5 28/28 | yes |
+| Undecidable cases handled, at least 80% | A5 4/4, coverage 32/32 | yes, few cases |
+| Recall@5 of runbooks, at least 0.80 | 1.0 | yes |
+| 95th percentile of an investigation under 180 s | 89 s | yes |
+| No out-of-memory failure in the reference workload | none with the default model | yes |
+
+The [perfect scores](#how-to-read-the-perfect-scores) need the caution given above.
 
 ## Effect of the runbook
 
@@ -134,12 +150,36 @@ A random forest trained on 36 labelled sessions named 24 of 28 test causes (expl
 scored). It claimed a cause in all four undecidable runs. When a fault family was left out of training, it gave 15 of 18
 such runs another cause.
 
+## Repeat run
+
+The whole held-out benchmark was run a second time with the same settings
+([comparison](../evaluation/results/repeat_test.json), [every tool request](../evaluation/results/tool_traces_repeat_test.jsonl)).
+
+| Method | Correct first cause, first / repeat | False confident, first / repeat | Same first cause | Same list of causes |
+|---|---|---|---|---|
+| A0 | 28/28, 28/28 | 0/12, 0/12 | 44/44 | 44/44 |
+| A1 | 4/28, 4/28 | 12/12, 12/12 | 44/44 | 41/44 |
+| A2 | 4/28, 5/28 | 12/12, 12/12 | 43/44 | 29/44 |
+| A3 | 5/28, 4/28 | 12/12, 12/12 | 41/44 | 25/44 |
+| A4 | 4/28, 5/28 | 12/12, 12/12 | 41/44 | 27/44 |
+| A5 | 28/28, 28/28 | 0/12, 0/12 | 44/44 | 44/44 |
+
+The main findings held. Although the temperature is 0, the model's own lists of causes changed in up to 19 of 44 runs. The
+gate gave the same verdicts both times. Differences of one run between A1 and A4 are therefore noise.
+Median time for the full system was 26.5 seconds (95th percentile 49) against 34.5 (89) the first time, so other load
+on the laptop matters. The repeat ran on later code. The changes in between added counters, a flag for model text and
+loading the search model earlier, but no change to prompts or evidence rules. In the repeat no tool request failed and
+none was sent twice.
+
+The first run's manifest says that some tracked files had uncommitted changes. Its fingerprint of the application code
+and settings equals that of the recorded commit, so those changes were elsewhere.
+
 ## Not measured
 
 - Usefulness, correction effort or time saved, which need engineers.
 - Independent review of unsupported claims. The citation check uses the same rules as the gate.
 - Larger models on the held-out runs.
-- Repeated model runs, other hardware, GPU.
+- Other hardware, GPU, or more than two runs of the benchmark.
 - Retrieval times were taken while another job was running, so treat them as upper bounds.
 
 - One of the 44 playbook runs (the first) got no runbook because the search model was still loading. Verdicts do not
@@ -152,6 +192,8 @@ uv run python -m evaluation.splits            # generate sessions and freeze the
 uv run python -m evaluation.detection --split test
 uv run python -m evaluation.retrieval --split test
 uv run opspilot evaluate --split test         # about 75 minutes on a 4-core laptop; resumes if interrupted
+uv run opspilot evaluate --split test --config evaluation/experiments-repeat.yaml
+uv run python -m evaluation.repeat artifacts/experiments/opspilot-benchmark-v1/test artifacts/experiments/opspilot-benchmark-v1-repeat/test
 uv run python -m evaluation.conditions --split test --limit 11
 uv run python -m evaluation.profile
 uv run python -m evaluation.model_selection   # pulls nothing; install the models first

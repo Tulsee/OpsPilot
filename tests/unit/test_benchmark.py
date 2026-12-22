@@ -138,3 +138,28 @@ def test_repeated_tool_requests_are_counted_per_run_and_method(tmp_path):
     ]
     (tmp_path / "t.jsonl").write_text("\n".join(lines))
     assert tool_requests(tmp_path / "t.jsonl") == {"A4": {"requests": 3, "ok": 2, "repeated": 1}}
+
+
+def test_manifest_details_survive_a_stopped_model_server(monkeypatch):
+    import httpx
+
+    from evaluation import run
+
+    def refuse(*_, **__):
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(run.httpx, "get", refuse)
+    assert run.model_info("qwen3.5:0.8b") is None
+    assert "python" in run.packages()
+
+
+def test_repeat_comparison_counts_equal_answers_and_refuses_different_runs():
+    from evaluation.repeat import compare
+
+    first = [pred(["a", "b"]), pred(["a"]) | {"run_id": "s"}]
+    second = [pred(["a", "c"]), pred(["b"], "insufficient_evidence") | {"run_id": "s"}]
+    assert compare(first, second) == {
+        "A0": {"runs": 2, "same_disposition": 1, "same_first_cause": 1, "same_cause_list": 0}
+    }
+    with pytest.raises(ValueError, match="different runs"):
+        compare(first, second[:1])

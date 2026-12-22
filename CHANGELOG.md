@@ -11,4 +11,4 @@ First complete release.
 - Read-only tools, checkpointed investigations with a local model or a fixed playbook, evidence gate, human review and
   postmortem publishing.
 - Dashboard, command line, metrics, backup, restore, retention and deletion.
-- Held-out benchmark with raw predictions, ablations and a paper draft.
+- Held-out benchmark with raw predictions, ablations, a repeat run and a paper draft.
