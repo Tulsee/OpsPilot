@@ -76,6 +76,12 @@ class RunOut(BaseModel):
     counts: dict[str, Any]
 
 
+class Headline(BaseModel):
+    signal: Signal
+    unit: str
+    value: float | None
+
+
 class ServiceHealth(BaseModel):
     id: str
     owner: str
@@ -85,9 +91,7 @@ class ServiceHealth(BaseModel):
     freshness_seconds: float | None
     coverage: float
     missing_streams: list[str]
-    request_rate: float | None
-    error_rate: float | None
-    p95_latency_ms: float | None
+    headline: list[Headline]
     open_incidents: int
 
 
@@ -97,6 +101,7 @@ class ServicesOut(BaseModel):
     window_start: datetime | None
     window_end: datetime | None
     open_incidents: int
+    signals: list[Signal]
     items: list[ServiceHealth]
 
 

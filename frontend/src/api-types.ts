@@ -545,6 +545,14 @@ export interface components {
             /** Supporting Evidence Ids */
             supporting_evidence_ids: string[];
         };
+        /** Headline */
+        Headline: {
+            signal: components["schemas"]["Signal"];
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | null;
+        };
         /** IncidentDetail */
         IncidentDetail: {
             /** Incident Id */
@@ -943,12 +951,8 @@ export interface components {
             coverage: number;
             /** Missing Streams */
             missing_streams: string[];
-            /** Request Rate */
-            request_rate: number | null;
-            /** Error Rate */
-            error_rate: number | null;
-            /** P95 Latency Ms */
-            p95_latency_ms: number | null;
+            /** Headline */
+            headline: components["schemas"]["Headline"][];
             /** Open Incidents */
             open_incidents: number;
         };
@@ -964,6 +968,8 @@ export interface components {
             window_end: string | null;
             /** Open Incidents */
             open_incidents: number;
+            /** Signals */
+            signals: components["schemas"]["Signal"][];
             /** Items */
             items: components["schemas"]["ServiceHealth"][];
         };
@@ -971,7 +977,7 @@ export interface components {
          * Signal
          * @enum {string}
          */
-        Signal: "http_p95_latency" | "http_p50_latency" | "http_error_rate" | "http_request_rate" | "db_pool_wait_p95" | "db_query_p95" | "queue_delay_p95" | "dependency_p95_latency" | "dependency_error_rate";
+        Signal: "http_p95_latency" | "http_p50_latency" | "http_error_rate" | "http_request_rate" | "db_pool_wait_p95" | "db_query_p95" | "queue_delay_p95" | "dependency_p95_latency" | "dependency_error_rate" | "link_utilization" | "link_packet_loss" | "link_latency";
         /** ToolCallOut */
         ToolCallOut: {
             /** Seq */

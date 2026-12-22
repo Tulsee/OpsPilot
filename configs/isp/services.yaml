@@ -1,0 +1,8 @@
+# Fictional links. "Depends on" means traffic of the first link is carried by the second.
+topology_version: "isp-1"
+valid_from: 2026-01-01T00:00:00Z
+environment: isp-synthetic
+services:
+  - {id: access-east, owner: example-noc, criticality: medium, dependencies: [ring-north], expected_metrics: [link_utilization_ratio, link_packet_loss_ratio, link_latency_ms]}
+  - {id: ring-north, owner: example-noc, criticality: high, dependencies: [core-uplink], expected_metrics: [link_utilization_ratio, link_packet_loss_ratio, link_latency_ms]}
+  - {id: core-uplink, owner: example-noc, criticality: high, dependencies: [], expected_metrics: [link_utilization_ratio, link_packet_loss_ratio, link_latency_ms]}

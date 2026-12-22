@@ -1,0 +1,33 @@
+version: "isp-1"
+core_signals: [link_utilization, link_packet_loss]
+next_checks:
+  compare_link_capacity: Compare utilization with provisioned capacity and find the largest traffic classes.
+  inspect_link_errors: Review interface error counters and optical levels in read-only dashboards.
+  inspect_scrape_status: Check collector status; treat link health as unknown.
+  collect_missing_signal: Collect the missing measurements listed in this report, then investigate again.
+  request_engineer_review: Ask the on-call engineer to review the cited evidence.
+causes:
+  link_saturation:
+    description: Traffic fills the link, so packets queue and drop.
+    component: "*"
+    primary: [{metric: link_utilization, service: $self, state: abnormal}]
+    corroborating:
+      - {metric: link_packet_loss, service: $self, state: abnormal}
+      - {metric: link_latency, service: $self, state: abnormal}
+    next_checks: [compare_link_capacity]
+  link_impairment:
+    description: The link loses packets although it is not full.
+    component: "*"
+    primary: [{metric: link_packet_loss, service: $self, state: abnormal}]
+    corroborating: [{metric: link_latency, service: $self, state: abnormal}]
+    excluded_by: [{metric: link_utilization, service: $self, state: abnormal}]
+    distinguishing: [{metric: link_utilization, service: $self}]
+    next_checks: [inspect_link_errors]
+  telemetry_missing:
+    description: Expected link measurements stopped, so link health is unknown.
+    component: "*"
+    primary: [{stopped_stream: link_utilization_ratio, service: $self}]
+    corroborating:
+      - {metric: link_utilization, service: $self, state: no_data}
+      - {metric: link_packet_loss, service: $self, state: no_data}
+    next_checks: [inspect_scrape_status]

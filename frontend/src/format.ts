@@ -26,6 +26,7 @@ const CAUSES: Record<string, string> = {
   payment_latency: "Slow payment service", payment_errors: "Payment service errors",
   db_pool_contention: "Connection pool contention", db_query_latency: "Slow storage statements",
   application_regression: "Regression after a release", traffic_queueing: "Traffic above capacity",
+  link_saturation: "Link saturation", link_impairment: "Link impairment",
   telemetry_missing: "Missing telemetry", other_unknown: "Unknown cause",
 };
 export const cause = (id: string) => CAUSES[id] ?? words(id);
@@ -39,6 +40,9 @@ export const SIGNALS: Record<string, string> = {
   queue_delay_p95: "Queue delay, p95",
   dependency_p95_latency: "Dependency time, p95",
   dependency_error_rate: "Dependency errors",
+  link_utilization: "Utilization",
+  link_packet_loss: "Packet loss",
+  link_latency: "Link latency",
 };
 
 export const DISPOSITIONS: Record<string, [string, string]> = {

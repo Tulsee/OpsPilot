@@ -1,15 +1,16 @@
 import { useQueries } from "@tanstack/react-query";
-import { api, type Metrics } from "./api";
+import { api, type Metrics, type Services } from "./api";
 import { Chart, Legend, type Series } from "./Chart";
 import { SIGNALS } from "./format";
-import { Problem } from "./ui";
+import { Problem, useApi } from "./ui";
 
-const SHOWN = ["http_p95_latency", "http_error_rate", "http_request_rate"];
 const slot = (i: number) => (Math.min(i, 2) + 1) as 1 | 2 | 3;
 
 export function Signals({ runId, services, start, end, band, bandLabel }: { runId: string; services: string[]; start: string; end: string; band?: [number, number]; bandLabel?: string }) {
   // Color follows the service, so it stays the same on every page and filter.
   const names = [...services].sort().slice(0, 3);
+  const overview = useApi<Services>("/services");
+  const SHOWN = overview.data?.signals ?? [];
   const jobs = SHOWN.flatMap((signal) => names.map((service) => ({ signal, service })));
   const results = useQueries({
     queries: jobs.map(({ signal, service }) => {
@@ -20,7 +21,7 @@ export function Signals({ runId, services, start, end, band, bandLabel }: { runI
   });
   const failed = results.find((r) => r.error);
   if (failed) return <Problem error={failed.error} />;
-  if (results.some((r) => !r.data)) return <p className="soft" role="status">Loading measurements</p>;
+  if (!overview.data || results.some((r) => !r.data)) return <p className="soft" role="status">Loading measurements</p>;
   return (
     <>
       <Legend series={names.map((name, i) => ({ name, slot: slot(i) }))} band={bandLabel} />

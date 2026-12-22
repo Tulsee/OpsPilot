@@ -30,7 +30,7 @@ let posts: { path: string; body: any; key: string | null }[];
 beforeEach(() => {
   posts = [];
   routes = {
-    "/services": { run_id: "run-1", source_kind: "synthetic_lab", window_start: T, window_end: T, open_incidents: 1, items: [{ id: "orders", owner: "lab", criticality: "high", dependencies: [], health: "stale", freshness_seconds: 90, coverage: 0.5, missing_streams: ["http_requests_total"], request_rate: null, error_rate: null, p95_latency_ms: null, open_incidents: 1 }] },
+    "/services": { run_id: "run-1", source_kind: "synthetic_lab", window_start: T, window_end: T, open_incidents: 1, signals: ["http_p95_latency"], items: [{ id: "orders", owner: "lab", criticality: "high", dependencies: [], health: "stale", freshness_seconds: 90, coverage: 0.5, missing_streams: ["http_requests_total"], headline: ["http_p95_latency", "http_error_rate", "http_request_rate"].map((signal) => ({ signal, unit: "ms", value: null })), open_incidents: 1 }] },
     "/runs": { items: [{ run_id: "run-1", environment: "local-demo", source_kind: "synthetic_lab", status: "COMPLETED", start: T, end: "2026-12-01T10:20:00Z", counts: {} }], total: 1, limit: 50, offset: 0 },
     "/incidents": { items: [incident], total: 1, limit: 50, offset: 0 },
     "/incidents/INC-0001": { ...incident, impact: {}, alerts: [{ alert_id: "a", service: "orders", signal: "latency", metric: "http_p95_latency", severity: "high", start: T, end: T, score: 2, threshold: 1, detector: "rules-1" }], events: [], investigations: [], topology: { orders: ["payments"], payments: [] }, changes: [], interval: { data_start: T, data_end: "2026-12-01T10:20:00Z", cutoff_max: "2026-12-01T10:20:00Z" }, default_cutoff: "2026-12-01T10:08:00Z" },

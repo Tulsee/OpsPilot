@@ -99,6 +99,7 @@ def list_services(rt: Rt, _: Actor, run_id: str | None = None) -> x.ServicesOut:
     active = [i for i in rows if run is None or i.run_id == run.run_id]
     bounds = rt.repo.run_bounds(run.run_id) if run else None
     items = []
+    shown = rt.agent_config.overview_signals
     for svc in rt.catalog.services:
         mine = sum(svc.id in i.services for i in active)
         base: dict[str, Any] = {
@@ -109,8 +110,8 @@ def list_services(rt: Rt, _: Actor, run_id: str | None = None) -> x.ServicesOut:
             items.append(
                 x.ServiceHealth(
                     **base, health="unknown", freshness_seconds=None, coverage=0,
-                    missing_streams=svc.expected_metrics, request_rate=None, error_rate=None,
-                    p95_latency_ms=None,
+                    missing_streams=svc.expected_metrics,
+                    headline=[x.Headline(signal=g, unit=SIGNALS[g].unit, value=None) for g in shown],
                 )
             )  # fmt: skip
             continue
@@ -118,17 +119,14 @@ def list_services(rt: Rt, _: Actor, run_id: str | None = None) -> x.ServicesOut:
         start = max(bounds[0], end - timedelta(seconds=60))
         scope = TelemetryScope(run_id=run.run_id, environment=run.environment, as_of=end)
         q = rt.repo.quality(scope, svc, start, end)
-        rate, errors, p95 = (
-            rt.repo.summary(scope, svc.id, g, start, end).value
-            for g in (Signal.REQUEST_RATE, Signal.ERROR_RATE, Signal.LATENCY_P95)
-        )
+        values = [rt.repo.summary(scope, svc.id, g, start, end) for g in shown]
         stale = bool(q.missing_streams) or q.freshness_seconds is None or q.freshness_seconds > 45
         items.append(
             x.ServiceHealth(
                 **base, health="stale" if stale else "incident" if mine else "ok",
                 freshness_seconds=q.freshness_seconds, coverage=q.coverage,
-                missing_streams=q.missing_streams, request_rate=rate, error_rate=errors,
-                p95_latency_ms=p95,
+                missing_streams=q.missing_streams,
+                headline=[x.Headline(signal=v.signal, unit=v.unit, value=v.value) for v in values],
             )
         )  # fmt: skip
     return x.ServicesOut(
@@ -137,6 +135,7 @@ def list_services(rt: Rt, _: Actor, run_id: str | None = None) -> x.ServicesOut:
         window_start=max(bounds[0], bounds[1] - timedelta(seconds=60)) if bounds else None,
         window_end=bounds[1] if bounds else None,
         open_incidents=len(active),
+        signals=shown,
         items=items,
     )
 

@@ -21,7 +21,7 @@ from opspilot.schemas.evidence import EvidenceRecord
 from opspilot.schemas.reports import Hypothesis, Verification
 from opspilot.storage import models as m
 from opspilot.storage.db import now_us, session_scope
-from opspilot.telemetry.repository import Signal, TelemetryRepository
+from opspilot.telemetry.repository import TelemetryRepository
 from opspilot.timeutil import from_us, parse_iso
 from opspilot.tools.config import AgentConfig
 from opspilot.tools.ledger import EvidenceLedger
@@ -29,12 +29,6 @@ from opspilot.tools.registry import BudgetExceeded, ToolRegistry
 from opspilot.tools.scope import InvestigationScope, build_scope
 from opspilot.verification.policy import EvidencePolicy
 from opspilot.verification.verifier import Verifier
-
-ALL_SIGNALS = [
-    Signal.LATENCY_P95, Signal.ERROR_RATE, Signal.REQUEST_RATE, Signal.POOL_WAIT,
-    Signal.QUERY_DURATION, Signal.QUEUE_DELAY, Signal.DEPENDENCY_LATENCY,
-    Signal.DEPENDENCY_ERROR_RATE,
-]  # fmt: skip
 
 
 class Cancelled(RuntimeError):
@@ -161,7 +155,7 @@ class InvestigationSteps:
         primary = self._scope(state).primary
         self._call(state, "get_incident_summary", {}, "Alerts visible at the cutoff")
         self._call(state, "get_data_quality", {"service": primary}, "Coverage and freshness")
-        metrics = [x.value for x in ALL_SIGNALS]
+        metrics = [x.value for x in self.cfg.signals]
         self._call(
             state,
             "compare_signals",
@@ -191,7 +185,7 @@ class InvestigationSteps:
             [],
         ]
         if near:
-            metrics = [x.value for x in ALL_SIGNALS]
+            metrics = [x.value for x in self.cfg.signals]
             rounds[0].append(("compare_signals", {"service": near[0], "metrics": metrics}, "Compare the neighbouring service"))  # fmt: skip
             rounds[1].append(("get_log_summary", {"service": near[0]}, "Errors at the neighbour"))
         chosen = rounds[round_] if round_ < len(rounds) else []
@@ -266,7 +260,7 @@ class InvestigationSteps:
                 payload = build_payload(
                     s.get_one(m.Incident, scope.incident_id), inv, scope, evidence,
                     Verification.model_validate(state["verification"]), self.policy,
-                    state["warnings"],
+                    state["warnings"], self.cfg.overview_signals,
                     {
                         "agent_config": self.cfg.version,
                         "model": self.model.name if inv.llm_calls_used else None,
@@ -359,7 +353,7 @@ def symptom_query(scope: InvestigationScope, evidence: list[EvidenceRecord]) -> 
     parts = [scope.primary]
     for e in evidence:
         if e.kind == "metric_comparison" and e.facts["state"] == "abnormal":
-            parts.append(words[e.facts["metric"]])
+            parts.append(words.get(e.facts["metric"], e.facts["metric"].replace("_", " ")))
         elif e.kind == "log_templates":
             parts += [t["template"] for t in e.facts["templates"][:3] if t["count"] >= 3]
         elif e.kind == "data_quality" and e.facts["stopped_streams"]:

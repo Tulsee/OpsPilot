@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Run, Services } from "./api";
-import { quantity, words } from "./format";
+import { quantity, SIGNALS, words } from "./format";
 import { Signals } from "./Signals";
 import { Loaded, useApi, When } from "./ui";
 
@@ -49,9 +49,7 @@ export function Overview() {
                     <h2>{s.id}</h2>
                     <span className={`status ${tone}`}><span aria-hidden="true">{icon}</span> <span>{label}</span></span>
                     <dl>
-                      <div><dt>Requests</dt><dd>{quantity(s.request_rate, "rps")}</dd></div>
-                      <div><dt>Errors</dt><dd>{quantity(s.error_rate, "ratio")}</dd></div>
-                      <div><dt>Response, p95</dt><dd>{quantity(s.p95_latency_ms, "ms")}</dd></div>
+                      {s.headline.map((h) => <div key={h.signal}><dt>{SIGNALS[h.signal]}</dt><dd>{quantity(h.value, h.unit)}</dd></div>)}
                     </dl>
                     <p className="soft">
                       Coverage {quantity(s.coverage, "ratio")}

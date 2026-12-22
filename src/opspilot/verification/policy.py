@@ -78,6 +78,7 @@ class EvidencePolicy(StrictModel):
     version: str
     next_checks: dict[str, str]
     causes: dict[str, CausePolicy]
+    core_signals: list[Signal] = [Signal.LATENCY_P95, Signal.ERROR_RATE]
 
     @model_validator(mode="after")
     def _references(self) -> EvidencePolicy:
@@ -167,16 +168,22 @@ def match(p: Pattern, evidence: Sequence[EvidenceRecord]) -> Match:
     return Match(p, ids, observed)
 
 
-def _service_impact(evidence: Sequence[EvidenceRecord], service: str) -> bool:
+def _service_impact(
+    evidence: Sequence[EvidenceRecord], service: str, core: Sequence[Signal]
+) -> bool:
     return any(
         e.kind == "metric_comparison" and e.service == service and e.facts["state"] == "abnormal"
-        and e.facts["metric"] in (Signal.LATENCY_P95, Signal.ERROR_RATE)
+        and e.facts["metric"] in core
         for e in evidence
     )  # fmt: skip
 
 
 def assess_one(
-    cause_id: str, policy: CausePolicy, component: str, evidence: Sequence[EvidenceRecord]
+    cause_id: str,
+    policy: CausePolicy,
+    component: str,
+    evidence: Sequence[EvidenceRecord],
+    core: Sequence[Signal],
 ) -> Assessment:
     def run(patterns: Sequence[Pattern]) -> list[Match]:
         return [match(p.bind(component), evidence) for p in patterns]
@@ -194,7 +201,7 @@ def assess_one(
     hits = [x for x in primary if x]
     if not hits or excluded:
         unseen = primary and not any(x.observed for x in primary)
-        possible = unseen and _service_impact(evidence, component) and not excluded
+        possible = unseen and _service_impact(evidence, component, core) and not excluded
         verdict = "undetermined" if possible else "unsupported"
         return Assessment(cause_id, component, verdict, "none", [], counter + excluded, missing)
     lead_ids, lead_signal = set(hits[0].ids), hits[0].pattern.signal
@@ -221,7 +228,11 @@ def assess(
         if not c.primary:
             continue
         components = list(services) if c.component == "*" else [c.component]
-        options = [assess_one(cause_id, c, s, evidence) for s in components if s in services]
+        options = [
+            assess_one(cause_id, c, s, evidence, policy.core_signals)
+            for s in components
+            if s in services
+        ]
         if options:
             out[cause_id] = max(options, key=lambda a: (_RANK[a.verdict], _STRENGTH[a.strength]))
     for cause_id, a in out.items():

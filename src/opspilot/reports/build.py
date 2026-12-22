@@ -61,13 +61,13 @@ def _timeline(evidence: Sequence[EvidenceRecord]) -> list[dict[str, str]]:
 def build_payload(
     incident: m.Incident, investigation: m.Investigation, scope: InvestigationScope,
     evidence: Sequence[EvidenceRecord], verification: Verification, policy: EvidencePolicy,
-    warnings: Sequence[str], run_info: dict[str, Any],
+    warnings: Sequence[str], signals: Sequence[str], run_info: dict[str, Any],
 ) -> ReportPayload:  # fmt: skip
     entry = scope.affected[0]
     impact = [
         e for e in evidence
         if e.kind == "metric_comparison" and e.service in scope.affected
-        and e.facts["metric"] in ("http_p95_latency", "http_error_rate", "http_request_rate")
+        and e.facts["metric"] in signals
         and e.facts["state"] != "not_applicable"
     ]  # fmt: skip
     quality = [e for e in evidence if e.kind == "data_quality"]

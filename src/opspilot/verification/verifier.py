@@ -13,7 +13,6 @@ from opspilot.verification.facts import describe, unverified_numbers
 from opspilot.verification.policy import Assessment, EvidencePolicy, assess
 
 _ORDER = {"supported": 0, "conflicting": 1, "plausible": 2, "secondary": 3, "undetermined": 4, "unsupported": 5}  # fmt: skip
-_CORE = (Signal.LATENCY_P95.value, Signal.ERROR_RATE.value)
 
 
 class Verifier:
@@ -180,9 +179,8 @@ class Verifier:
         parts = [f"{describe(usable[i])} [{i}]" for i in ids[:4]]
         return ("; ".join(parts) + ".")[:600] if parts else "No observation supports this cause."
 
-    @staticmethod
     def _disposition(
-        verdicts: dict[str, Assessment], telemetry: Sequence[EvidenceRecord]
+        self, verdicts: dict[str, Assessment], telemetry: Sequence[EvidenceRecord]
     ) -> Disposition:
         if not telemetry:
             return "investigation_error"
@@ -203,7 +201,10 @@ class Verifier:
             for e in metrics
             if e.facts["state"] == "normal" and e.status == "ok"
         }
-        covered = any(all((s, x) in healthy for x in _CORE) for s in {e.service for e in metrics})
+        covered = any(
+            all((s, x) in healthy for x in self.policy.core_signals)
+            for s in {e.service for e in metrics}
+        )
         if not symptoms and not stopped and not by["plausible"] and covered:
             return "no_anomaly_observed"
         return "insufficient_evidence"

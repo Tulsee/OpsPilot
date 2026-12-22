@@ -26,6 +26,9 @@ class AgentConfig(StrictModel):
     change_lookback_seconds: int
     baseline_seconds: int
     signals: dict[Signal, Deviation]
+    overview_signals: list[Signal] = [
+        Signal.LATENCY_P95, Signal.ERROR_RATE, Signal.REQUEST_RATE,
+    ]  # fmt: skip
 
     def state(self, signal: Signal, value: float | None, baseline: float | None) -> str:
         """abnormal | normal | no_data | no_baseline"""

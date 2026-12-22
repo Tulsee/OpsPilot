@@ -2629,6 +2629,35 @@
     ],
     "title": "FindingEditIn"
    },
+   "Headline": {
+    "properties": {
+     "signal": {
+      "$ref": "#/components/schemas/Signal"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "signal",
+     "unit",
+     "value"
+    ],
+    "title": "Headline"
+   },
    "IncidentDetail": {
     "properties": {
      "incident_id": {
@@ -3660,38 +3689,12 @@
       "type": "array",
       "title": "Missing Streams"
      },
-     "request_rate": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Request Rate"
-     },
-     "error_rate": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Error Rate"
-     },
-     "p95_latency_ms": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "P95 Latency Ms"
+     "headline": {
+      "items": {
+       "$ref": "#/components/schemas/Headline"
+      },
+      "type": "array",
+      "title": "Headline"
      },
      "open_incidents": {
       "type": "integer",
@@ -3708,9 +3711,7 @@
      "freshness_seconds",
      "coverage",
      "missing_streams",
-     "request_rate",
-     "error_rate",
-     "p95_latency_ms",
+     "headline",
      "open_incidents"
     ],
     "title": "ServiceHealth"
@@ -3767,6 +3768,13 @@
       "type": "integer",
       "title": "Open Incidents"
      },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/Signal"
+      },
+      "type": "array",
+      "title": "Signals"
+     },
      "items": {
       "items": {
        "$ref": "#/components/schemas/ServiceHealth"
@@ -3782,6 +3790,7 @@
      "window_start",
      "window_end",
      "open_incidents",
+     "signals",
      "items"
     ],
     "title": "ServicesOut"
@@ -3797,7 +3806,10 @@
      "db_query_p95",
      "queue_delay_p95",
      "dependency_p95_latency",
-     "dependency_error_rate"
+     "dependency_error_rate",
+     "link_utilization",
+     "link_packet_loss",
+     "link_latency"
     ],
     "title": "Signal"
    },

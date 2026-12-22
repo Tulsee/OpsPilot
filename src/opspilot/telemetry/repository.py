@@ -32,11 +32,14 @@ class Signal(StrEnum):
     QUEUE_DELAY = "queue_delay_p95"
     DEPENDENCY_LATENCY = "dependency_p95_latency"
     DEPENDENCY_ERROR_RATE = "dependency_error_rate"
+    LINK_UTILIZATION = "link_utilization"
+    LINK_PACKET_LOSS = "link_packet_loss"
+    LINK_LATENCY = "link_latency"
 
 
 class SignalDef(NamedTuple):
     metric: str
-    aggregation: str  # rate | error_rate | p95 | p50
+    aggregation: str  # rate | error_rate | p95 | p50 | mean (gauges)
     unit: str
 
 
@@ -50,6 +53,9 @@ SIGNALS: dict[Signal, SignalDef] = {
     Signal.QUEUE_DELAY: SignalDef("queue_delay_seconds", "p95", "ms"),
     Signal.DEPENDENCY_LATENCY: SignalDef("dependency_request_duration_seconds", "p95", "ms"),
     Signal.DEPENDENCY_ERROR_RATE: SignalDef("dependency_requests_total", "error_rate", "ratio"),
+    Signal.LINK_UTILIZATION: SignalDef("link_utilization_ratio", "mean", "ratio"),
+    Signal.LINK_PACKET_LOSS: SignalDef("link_packet_loss_ratio", "mean", "ratio"),
+    Signal.LINK_LATENCY: SignalDef("link_latency_ms", "mean", "ms"),
 }
 
 
@@ -187,6 +193,9 @@ class TelemetryRepository:
                 status = "ok" if coverage >= OK_COVERAGE else "partial"
             return MetricSummary(signal, d.unit, value, status, count, coverage, digest, reason)
 
+        if d.aggregation == "mean":
+            seen = [r.value for r in rows if a < r.event_us <= b]
+            return done(round(sum(seen) / len(seen), 5) if seen else None, len(seen))
         series: dict[tuple[str, str], list[tuple[int, float]]] = defaultdict(list)
         labels: dict[str, _Row] = {}
         for r in rows:

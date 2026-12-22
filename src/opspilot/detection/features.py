@@ -22,6 +22,11 @@ _DIRECT: dict[str, Signal] = {
     "query_p95_ms": Signal.QUERY_DURATION,
     "queue_p95_ms": Signal.QUEUE_DELAY,
 }
+_LINK: dict[str, Signal] = {
+    "link_utilization": Signal.LINK_UTILIZATION,
+    "link_packet_loss": Signal.LINK_PACKET_LOSS,
+    "link_latency_ms": Signal.LINK_LATENCY,
+}
 FEATURE_MANIFEST: dict[str, str] = {
     "request_count": "requests",
     "requests_per_second": "rps",
@@ -75,6 +80,9 @@ def compute_window(
     f: dict[str, float | None] = {}
     for name, signal in _DIRECT.items():
         f[name] = repo.summary(scope, service, signal, start, end).value
+    if "link_utilization_ratio" in entry.expected_metrics:  # network catalogs only
+        for name, signal in _LINK.items():
+            f[name] = repo.summary(scope, service, signal, start, end).value
     rate = repo.summary(scope, service, Signal.REQUEST_RATE, start, end)
     f["request_count"] = float(rate.sample_count) if rate.value is not None else None
     logs = repo.log_templates(scope, service, start, end, limit=50)

@@ -1,0 +1,18 @@
+# Illustrative thresholds for synthetic aggregate link data. Not operator SLOs.
+version: "isp-1"
+window_seconds: 60
+lateness_seconds: 15
+min_requests: 0
+min_coverage: 0.5
+persistence_windows: 2
+recovery_windows: 3
+correlation_gap_seconds: 120
+reopen_gap_seconds: 600
+max_freshness_seconds: 45
+rules:
+  - {signal: link_saturated, feature: link_utilization, absolute: 0.9, ratio: 0, high: 0.97}
+  - {signal: link_loss, feature: link_packet_loss, absolute: 0.02, ratio: 0, high: 0.1}
+  - {signal: link_slow, feature: link_latency_ms, absolute: 40, ratio: 0, high: 150}
+healthy_reference: {}
+robust: {z_threshold: 8.0, features: {link_loss: {feature: link_packet_loss, min_scale: 0.003}}}
+isolation_forest: {n_estimators: 100, dev_quantile: 0.99, features: [link_utilization, link_packet_loss, link_latency_ms]}
