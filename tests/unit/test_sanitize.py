@@ -33,3 +33,10 @@ def test_operational_text_survives():
 def test_attributes_are_allowlisted():
     raw = {"route": "/orders", "authorization": "Bearer x", "status": 503, "body": "secret"}
     assert filter_attributes(raw) == {"route": "/orders", "status": "503"}
+
+
+def test_long_numbers_keep_the_surrounding_text():
+    assert redact("card 4111 1111 1111 1111 declined") == "card [REDACTED_NUMBER] declined"
+    assert redact("card-4111111111111111 declined") == "card-[REDACTED_NUMBER] declined"
+    block = "PacketResponder 0 for block blk_-6952295868487656571 terminating"
+    assert redact(block) == block

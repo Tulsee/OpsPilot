@@ -1,0 +1,41 @@
+[
+ {
+  "dataset": "HDFS",
+  "messages": 2000,
+  "messages_redacted": 0,
+  "true_templates": 14,
+  "mined_templates": 19,
+  "grouping_accuracy": 0.8085,
+  "second_half_unknown": 7,
+  "second_half": 1000,
+  "second_half_truly_new": 3
+ },
+ {
+  "dataset": "BGL",
+  "messages": 2000,
+  "messages_redacted": 7,
+  "true_templates": 120,
+  "mined_templates": 877,
+  "grouping_accuracy": 0.5025,
+  "second_half_unknown": 834,
+  "second_half": 1000,
+  "second_half_truly_new": 704,
+  "novelty": {
+   "alert_lines": 143,
+   "alert_unknown": 143,
+   "normal_lines": 929,
+   "normal_unknown": 763
+  }
+ },
+ {
+  "dataset": "OpenSSH",
+  "messages": 2000,
+  "messages_redacted": 0,
+  "true_templates": 27,
+  "mined_templates": 24,
+  "grouping_accuracy": 0.925,
+  "second_half_unknown": 2,
+  "second_half": 1000,
+  "second_half_truly_new": 2
+ }
+]

@@ -24,7 +24,7 @@ _RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_KEY]"),
     (re.compile(r"\bsk-[A-Za-z0-9_-]{10,}"), "[REDACTED_KEY]"),
     (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b"), "[REDACTED_EMAIL]"),
-    (re.compile(r"\b(?:\d[ -]?){13,19}\b"), "[REDACTED_NUMBER]"),
+    (re.compile(r"(?<!_-)\b\d(?:[ -]?\d){12,18}\b"), "[REDACTED_NUMBER]"),
 ]
 
 
