@@ -1,0 +1,10 @@
+version: "1"
+chunk: {max_tokens: 220, overlap_tokens: 30}
+candidates: 20
+rrf_k: 60
+dense_weight: 0.5
+sparse_weight: 0.5
+rerank: false          # optional CPU cross-encoder; see docs/evaluation.md before enabling
+rerank_model: cross-encoder/ms-marco-MiniLM-L-6-v2
+rerank_candidates: 10
+top_k: 4
