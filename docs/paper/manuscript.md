@@ -10,7 +10,8 @@ telemetry tools and suggest causes, while fixed rules decide which causes the st
 held-out simulated incidents from a three-service lab, the model without the rules named the right first cause in 4 of
 28 single-cause runs and claimed a cause in all 12 healthy or undecidable runs. With the rules it reached 28 of 28 and
 0 of 12. A fixed playbook with the same rules and no model did equally well, about 100 times faster. In this setting the
-evidence rules, not the model, account for the result. The faults and the rules share an author, so the perfect scores
+evidence rules, not the model, account for the result. In an exploratory follow-up on 11 development runs, a 4B model named
+the right cause in 6 of 7 cases without the rules, but still claimed a cause in all 3 healthy or undecidable runs. The faults and the rules share an author, so the perfect scores
 do not carry over to other systems.
 
 ## 1. Introduction
@@ -27,7 +28,7 @@ We ask:
 4. What does this cost on an ordinary laptop?
 
 We contribute an open benchmark with label-checked simulated faults, a controlled comparison of six variants at the
-same evidence cutoff, and a negative result about small models.
+same evidence cutoff, and a negative result about a very small model, with a first check of larger ones.
 
 ## 2. Related work
 
@@ -115,6 +116,15 @@ the answer raised it from 1 of 7 to 4 of 7. Normal retrieval did not.
 **Detection.** Static rules found 40 of 40 faults without a false alert, with a median delay of 129 seconds. An Isolation
 Forest missed four and raised four false alerts.
 
+**Larger models (exploratory, development runs).** On 20 fixed prompts, correct first causes rose from 2 of 8 with the
+0.8B model to 3 of 8 (1.7B), 7 of 8 (qwen3 4B) and 8 of 8 (qwen3.5 4B). Most citations still did not support the named
+cause: 20 of 67 did for the best model. In 11 complete runs the ungated qwen3.5 4B was right in 6 of 7 cases with adaptive
+tools and 7 of 7 with playbook tools, and claimed a cause in 3 of 3 healthy or undecidable runs with both. The gate
+removed those claims. Peak model memory was 6.7 GB against 2.4 GB.
+
+**Supervised baseline (exploratory).** A random forest trained on 36 labelled sessions was right in 24 of 28 test runs. It
+claimed a cause in all four undecidable runs and mislabelled 15 of 18 runs whose fault family it had not seen.
+
 ## 7. Error analysis
 
 - **Collapse to one answer.** In A4 the first cause was slow payments in 36 of 44 runs and payment errors in the other
@@ -131,7 +141,8 @@ Forest missed four and raised four false alerts.
 - **Synthetic data.** Three services, eleven scenarios, clean signals. Real incidents are messier, and causes outside the
   catalogue cannot be named at all.
 - **Few runs.** Four test runs per scenario. Runs of one scenario differ by seed and settings, not in kind.
-- **One model, one machine.** Larger models may do better. The test only shows what this small model did.
+- **One model on the held-out runs, one machine.** Larger models did better on development runs, which are few and were
+  already known to us. Their held-out performance is not measured.
 - **Citation support** is judged by the rules of the gate, so it is not an independent measure. No human rated the reports.
 - **Reading of ungated output.** Counting any named cause as a claim is strict for a model that lists several candidates.
   The top-three accuracy of A4 is 16 of 28.
@@ -146,6 +157,6 @@ commands are in [evaluation.md](../evaluation.md#reproduce).
 
 ## 10. Conclusion
 
-With a 0.8B model on a laptop, rules over stored evidence did the diagnostic work. The model added time and, without the
-rules, confident mistakes. The next useful experiment is the same comparison on incidents that others have written, with
-larger local models and human raters.
+With a 0.8B model on a laptop, rules over stored evidence did the diagnostic work. A 4B model could name causes by itself,
+but did not hold back when there was nothing to name. The next useful experiment is the same comparison on incidents that
+others have written, with held-out runs for the larger models and with human raters.

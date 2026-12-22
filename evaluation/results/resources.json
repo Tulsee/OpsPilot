@@ -8,22 +8,22 @@
   "gpu": "none used by this project"
  },
  "model": "qwen3.5:0.8b",
- "server_start_s": 4.48,
- "idle_rss_mb": 189,
+ "server_start_s": 3.91,
+ "idle_rss_mb": 333,
  "api_ms": {
   "/api/v1/services": {
-   "p50": 23.2,
-   "p95": 37.7,
+   "p50": 36.6,
+   "p95": 123.2,
    "n": 40
   },
   "/api/v1/incidents": {
-   "p50": 5.2,
-   "p95": 7.8,
+   "p50": 7.4,
+   "p95": 13.5,
    "n": 40
   },
   "/api/v1/incidents/{id}": {
-   "p50": 8.6,
-   "p95": 11.3,
+   "p50": 9.1,
+   "p95": 21.8,
    "n": 40
   }
  },
@@ -31,38 +31,49 @@
   {
    "case": "playbook, cold",
    "status": "AWAITING_REVIEW",
-   "wall_s": 8.78,
-   "app_peak_rss_mb": 472,
-   "ollama_peak_rss_mb": 60,
-   "lowest_free_ram_mb": 3487
+   "wall_s": 4.61,
+   "app_peak_rss_mb": 621,
+   "ollama_peak_rss_mb": 55,
+   "lowest_free_ram_mb": 6744
   },
   {
    "case": "playbook, warm",
    "status": "AWAITING_REVIEW",
-   "wall_s": 3.71,
-   "app_peak_rss_mb": 640,
-   "ollama_peak_rss_mb": 60,
-   "lowest_free_ram_mb": 3283
+   "wall_s": 0.85,
+   "app_peak_rss_mb": 636,
+   "ollama_peak_rss_mb": 55,
+   "lowest_free_ram_mb": 6746
   },
   {
    "case": "agentic, cold model",
    "status": "AWAITING_REVIEW",
-   "wall_s": 65.39,
+   "wall_s": 53.31,
    "app_peak_rss_mb": 641,
-   "ollama_peak_rss_mb": 1458,
-   "lowest_free_ram_mb": 1899
+   "ollama_peak_rss_mb": 1452,
+   "lowest_free_ram_mb": 5391
   },
   {
    "case": "agentic, warm model",
    "status": "AWAITING_REVIEW",
-   "wall_s": 47.28,
+   "wall_s": 35.27,
    "app_peak_rss_mb": 641,
-   "ollama_peak_rss_mb": 1462,
-   "lowest_free_ram_mb": 1843
+   "ollama_peak_rss_mb": 1452,
+   "lowest_free_ram_mb": 5437
   }
  ],
+ "api_ms_during_model_run": {
+  "path": "/api/v1/services",
+  "p50": 27.2,
+  "p95": 42.8,
+  "n": 371
+ },
+ "ingestion": {
+  "records": 18435,
+  "records_per_second_median": 19751,
+  "repeats": 5
+ },
  "disk_mb": {
-  "database": 9.9,
+  "database": 10.0,
   "index": 0.5
  }
 }

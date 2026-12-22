@@ -5,16 +5,18 @@ The dashboard's Evaluation page shows the same numbers.
 
 ## Main findings
 
-1. **The small model did not improve diagnosis here.** The full system and the fixed playbook without a model
+1. **The default 0.8B model did not improve diagnosis here.** The full system and the fixed playbook without a model
    both named the right first cause in 28 of 28 held-out single-cause runs. The playbook took about 0.3 seconds,
    the full system about 35.
 2. **The evidence gate does the work.** The same model without the gate was right in 4 of 28 runs. It also claimed a
    cause in all 12 runs that were healthy or could not be decided. With the gate it claimed none.
 3. **The model rarely backs up its claims.** Nearly every citation existed, but only 31 of 288 pointed at evidence for
    the cause it was attached to. In 11 of 32 reports the first cause came from the rules, not from the model.
-4. **Rules were the best detector on this data:** 40 of 40 faults, no false alert, 129 seconds median delay. The
+4. **A 4B model names causes much better, but shows no more restraint.** On development runs it was right in 6 or 7 of 7
+   cases without the gate, and still claimed a cause in all 3 healthy or undecidable runs.
+5. **Rules were the best detector on this data:** 40 of 40 faults, no false alert, 129 seconds median delay. The
    Isolation Forest missed the missing-telemetry faults and raised 4 false alerts.
-5. **Reranking runbooks did not help.** It was slower than hybrid search and its ranking was slightly worse.
+6. **Reranking runbooks did not help.** It was slower than hybrid search and its ranking was slightly worse.
 
 ## How to read the perfect scores
 
@@ -22,6 +24,8 @@ The dashboard's Evaluation page shows the same numbers.
 same project, and the simulated telemetry is clean. The gate decides from stored evidence alone, so the full system
 can only differ from the playbook when the two collect different evidence. A useful test of the design needs faults
 written by someone else or real incidents.
+
+![Correct first cause and unfounded claims per method](images/evaluation/quality.svg)
 
 ## Method
 
@@ -45,7 +49,8 @@ written by someone else or real incidents.
 Ungated output is read by a fixed rule: any named cause counts as a claimed diagnosis. This is strict for a model
 that lists several candidates, which is why the top-three column is shown too.
 
-Metric definitions and label rules: [annotation guide](../evaluation/annotation_guide.md). Intervals are 95% Wilson
+Metric definitions and label rules: [annotation guide](../evaluation/annotation_guide.md). A kit for blinded human ratings is ready but unused:
+[evaluation/human_review](../evaluation/human_review/README.md). Intervals are 95% Wilson
 intervals; paired differences use a bootstrap over runs.
 
 ## Effect of the runbook
@@ -66,25 +71,74 @@ runs are too few to be sure. That row uses the ground truth to pick the document
 retrieval did no better than no runbook. No condition stopped the ungated model from claiming a cause in the three
 healthy or undecidable runs.
 
+## Choice of local model
+
+Twenty identical prompts from ten development runs, one model at a time, before the evidence gate.
+
+| Model | Valid JSON | Correct first cause | Citations that support | Seconds p50 / p95 | Model peak MB |
+|---|---|---|---|---|---|
+| qwen3.5:0.8b (default) | 20/20 | 2/8 | 7/62 | 11.9 / 33.8 | 2372 |
+| qwen3:1.7b | 20/20 | 3/8 | 17/100 | 17.8 / 33.1 | 3579 |
+| qwen3:4b-instruct | 18/20 | 7/8 | 21/50 | 63.8 / 125.2 | 5979 |
+| qwen3.5:4b | 20/20 | 8/8 | 20/67 | 36.7 / 83.1 | 6692 |
+
+The 4B models name causes far better. So the weak result of the default model is about its size, not about language
+models in general. Even the best one attached most citations to causes they do not support. Eight runs are few, and
+they are development runs that the project had already seen. Unit tests ran during the first few prompts of
+the default model, so its times may be slightly high. Peak memory includes the prompt cache, which grows with use.
+
+### Does the gate still matter with a better model?
+
+`qwen3.5:4b` on 11 development runs, one per scenario, with longer time limits (exploratory;
+[raw metrics](../evaluation/results/exploratory_4b_dev.json)):
+
+| Method | Correct first cause | False confident | Citations that support | Seconds (median) |
+|---|---|---|---|---|
+| A0 playbook, no model | 7/7 | 0/3 | 29/29 | 0.2 |
+| A3 playbook tools, no gate | 7/7 | 3/3 | 19/75 | 73 |
+| A4 adaptive tools, no gate | 6/7 | 3/3 | 17/75 | 107 |
+| A5 full system | 7/7 | 0/3 | 26/26 | 107 |
+
+The larger model finds the cause when there is one. It still named a cause in both healthy runs and in the undecidable
+one. The prompt asks for possible causes, which invites this. So here the gate mainly supplies restraint.
+
 ## Resources
 
-4 cores, 16.9 GB RAM, CPU only, model qwen3.5:0.8b. Server start 4.48 s, idle 189 MB.
+4 cores, 16.9 GB RAM, CPU only, model qwen3.5:0.8b. Server start 3.91 s, idle 333 MB.
 
 | Investigation | Seconds | App peak MB | Ollama peak MB | Lowest free RAM MB |
 |---|---|---|---|---|
-| playbook, cold | 8.78 | 472 | 60 | 3487 |
-| playbook, warm | 3.71 | 640 | 60 | 3283 |
-| agentic, cold model | 65.39 | 641 | 1458 | 1899 |
-| agentic, warm model | 47.28 | 641 | 1462 | 1843 |
+| playbook, cold | 4.61 | 621 | 55 | 6744 |
+| playbook, warm | 0.85 | 636 | 55 | 6746 |
+| agentic, cold model | 53.31 | 641 | 1452 | 5391 |
+| agentic, warm model | 35.27 | 641 | 1452 | 5437 |
 
-These times are for the whole application, including the queue, checkpoints and polling. The benchmark times above
-leave those out, which is why the playbook shows 0.3 seconds there. Each case was measured once.
+These times are for the whole application, including the queue, checkpoints and polling. Each case was measured once. An
+earlier run with other programs using the machine took 47 seconds for the last row, so expect such swings.
+
+| Other measurement | Result |
+|---|---|
+| Ingestion, median of 5 imports of 18,435 records | 19,751 records per second |
+| Overview API while the model works (371 requests) | 27 ms median, 43 ms p95 |
+| Database with two demo incidents / search index | 10 MB / 0.5 MB |
+
+## Detectors and grouping
+
+![Precision and recall of the detectors](images/evaluation/detector-precision-recall.svg)
+
+Dots mark the setting in use. All 368 pairs of alerts from the same fault ended up in the same incident, none were joined
+wrongly, and each of the 36 faulty runs opened exactly one incident. Every run holds one fault period, so this does not
+test two unrelated incidents at the same time.
+
+A random forest trained on 36 labelled sessions named 24 of 28 test causes (exploratory, added after the test runs had been
+scored). It claimed a cause in all four undecidable runs. When a fault family was left out of training, it gave 15 of 18
+such runs another cause.
 
 ## Not measured
 
 - Usefulness, correction effort or time saved, which need engineers.
 - Independent review of unsupported claims. The citation check uses the same rules as the gate.
-- Larger models. `qwen3.5:4b` ran out of memory on the test laptop after one development run.
+- Larger models on the held-out runs.
 - Repeated model runs, other hardware, GPU.
 - Retrieval times were taken while another job was running, so treat them as upper bounds.
 
@@ -100,7 +154,10 @@ uv run python -m evaluation.retrieval --split test
 uv run opspilot evaluate --split test         # about 75 minutes on a 4-core laptop; resumes if interrupted
 uv run python -m evaluation.conditions --split test --limit 11
 uv run python -m evaluation.profile
+uv run python -m evaluation.model_selection   # pulls nothing; install the models first
+uv run python -m evaluation.supervised
 uv run python -m evaluation.summary --split test
+uv run --group eval python -m evaluation.figures
 ```
 
 Log parsing on public data is reported separately in [external-validation.md](external-validation.md).

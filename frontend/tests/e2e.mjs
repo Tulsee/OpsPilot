@@ -57,7 +57,7 @@ await page.getByText(/^Published as/).waitFor();
 await page.getByLabel("Type").selectOption({ index: 1 });
 await page.goto(`${base}/incidents/INC-0001`);
 await page.getByText("Record a confirmed cause").click();
-await page.getByLabel("Cause", { exact: true }).selectOption("db_pool_contention");
+await page.getByRole("combobox", { name: /^Cause/ }).selectOption("db_pool_contention");
 await page.getByLabel("How it was confirmed").fill("Pool size raised in the lab; waiting stopped.");
 await page.getByRole("button", { name: "Record confirmed cause" }).click();
 await page.getByRole("heading", { name: "Confirmed by an engineer" }).waitFor();

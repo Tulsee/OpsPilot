@@ -71,10 +71,12 @@ def latency(m: dict[str, Any], path: Path) -> None:
 def precision_recall(d: dict[str, Any], path: Path) -> None:
     fig, ax = plt.subplots(figsize=(6, 3.3))
     names = {"D1_rules": ("Rules", BLUE), "D2_robust": ("Median/MAD", ORANGE), "D3_isolation_forest": ("Isolation Forest", AQUA)}  # fmt: skip
+    # the first two curves nearly coincide, so the wider one goes underneath
     for k, (name, color) in names.items():
+        rank = {"D1_rules": 3, "D2_robust": 2}.get(k, 2)
         s = d["detectors"][k]
         recall, precision = zip(*s["curve"], strict=True)
-        ax.step([0, *recall], [precision[0], *precision], where="pre", color=color, linewidth=2, label=f"{name} (area {s['pr_auc']:.3f})")  # fmt: skip
+        ax.step([0, *recall], [precision[0], *precision], where="pre", color=color, linewidth=5 if k == "D2_robust" else 2, zorder=rank, label=f"{name} (area {s['pr_auc']:.3f})")  # fmt: skip
         ax.plot(s["window"]["recall"], s["window"]["precision"], "o", color=color, markersize=9, markeredgecolor="white", markeredgewidth=1.5, clip_on=False)  # fmt: skip
     ax.set_xlim(0, 1.01)
     ax.set_ylim(0, 1.04)

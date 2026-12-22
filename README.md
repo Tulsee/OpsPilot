@@ -6,6 +6,8 @@ approves or rejects the draft.
 
 ![Investigation report with ranked causes and linked evidence](docs/images/investigation.png)
 
+Watch the [92-second demo](docs/demo.mp4) (captions, no sound, synthetic data).
+
 ## Problem and users
 
 An on-call engineer with several services must find out what failed, where it started and what is still unknown,
@@ -80,22 +82,24 @@ Measured on 44 held-out synthetic runs. Method, tables and caveats:
 | Small model alone, adaptive tools | 4/28 | 12/12 | 35 |
 | Full system (model plus evidence gate) | 28/28 | 0/12 | 35 |
 
-**The small model added no accuracy over the playbook in this benchmark.** The evidence gate made its output safe to
-show. The perfect scores come from a small synthetic lab whose faults and rules were written together, so do not
+**The default 0.8B model added no accuracy over the playbook in this benchmark.** The evidence gate made its output safe
+to show. In a small follow-up on development runs, a 4B model named causes far better but still claimed one in every
+healthy or undecidable run unless the gate was on. The perfect scores come from a small synthetic lab whose faults and rules were written together, so do not
 expect them elsewhere. The rule detector found 40 of 40 faults without a false alert.
 
 ## Resource usage
 
-4 cores, 16.9 GB RAM, CPU only, model qwen3.5:0.8b. Server start 4.48 s, idle 189 MB.
+4 cores, 16.9 GB RAM, CPU only, model qwen3.5:0.8b. Server start 3.91 s, idle 333 MB.
 
-| Investigation | Seconds | App peak MB | Ollama peak MB | Lowest free RAM MB |
-|---|---|---|---|---|
-| playbook, cold | 8.78 | 472 | 60 | 3487 |
-| playbook, warm | 3.71 | 640 | 60 | 3283 |
-| agentic, cold model | 65.39 | 641 | 1458 | 1899 |
-| agentic, warm model | 47.28 | 641 | 1462 | 1843 |
+| Investigation | Seconds | App peak MB | Ollama peak MB |
+|---|---|---|---|
+| playbook, cold | 4.6 | 621 | 55 |
+| playbook, warm | 0.9 | 636 | 55 |
+| agentic, cold model | 53 | 641 | 1452 |
+| agentic, warm model | 35 | 641 | 1452 |
 
-Each case was measured once in the running application. Benchmark times above exclude queueing and checkpoints.
+Each case was measured once in the running application. While the model worked, the overview API answered in 27 ms
+(median). Ingestion stored about 19,800 records per second.
 
 ## Data and licensing
 

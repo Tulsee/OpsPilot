@@ -1,7 +1,7 @@
 // Records the demo workflow as a captioned video. Needs a running server with fresh demo data and ffmpeg
 // for Playwright (`npx playwright-core install ffmpeg`).
 // usage: node tests/record-demo.mjs [base-url] [output.webm] [playbook|agentic]
-import { mkdtempSync, renameSync } from "node:fs";
+import { copyFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -71,6 +71,6 @@ await say("Held-out tests: the fixed playbook did as well as the full system. Th
 await say("These results come from a small synthetic lab. Do not expect them on other systems.", 6);
 const video = page.video();
 await context.close();
-renameSync(await video.path(), target);
+copyFileSync(await video.path(), target);
 await browser.close();
 console.log(target);

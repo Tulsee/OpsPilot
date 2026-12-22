@@ -19,8 +19,10 @@ OpsPilot trains no language model. It uses these components.
 - **It does not decide.** Reported verdicts, numbers and next checks come from code, not from model text.
 - **Observed weakness:** it tends to repeat the order of the candidate list and to attach citations that
   do not support the cause. See [evaluation.md](evaluation.md).
-- **Why this size:** `qwen3.5:4b` was tried on the 16 GB test laptop. One investigation took about two minutes,
-  and the second had to be stopped because free memory fell below 400 MB. That is one run, not a quality comparison.
+- **Why this size:** it fits beside other programs on a 16 GB laptop. `qwen3.5:4b` gave clearly better raw answers in the
+  [model comparison](evaluation.md#choice-of-local-model), but it needed up to 6.7 GB and about three times as long. An
+  earlier attempt had to be stopped when free memory fell below 400 MB. With more free memory it is the better choice:
+  set `OLLAMA_MODEL=qwen3.5:4b` and `LLM_TIMEOUT_SECONDS=240`.
 
 The model weights have their own licence. Check it before redistribution or commercial use.
 

@@ -18,8 +18,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 
 from evaluation.detection import _alerts, feature_rows, truth_for
-from evaluation.metrics import wilson
-from evaluation.run import HEALTHY_LENGTH, HEALTHY_OFFSET
+from evaluation.run import HEALTHY_LENGTH, HEALTHY_OFFSET, _ratio
 from evaluation.splits import load_split, validate_split
 from opspilot.detection.config import load_detection_config
 from opspilot.detection.features import FeatureRow
@@ -80,10 +79,10 @@ def evaluate(data_root: Path) -> dict[str, Any]:
         healthy = [r for r in runs if truth[r]["causes"] == ["normal"]]
         hits = sum(predicted[r] == label(truth[r]) for r in single)
         out["splits"][name] = {
-            "top1": {"k": hits, "n": len(single), "ci95": wilson(hits, len(single))},
-            "healthy_correct": {"k": sum(predicted[r] == "normal" for r in healthy), "n": len(healthy)},
+            "top1": _ratio(hits, len(single)),
+            "healthy_correct": _ratio(sum(predicted[r] == "normal" for r in healthy), len(healthy)),
             # it has no way to say "I cannot tell", so every hidden-cause run gets a confident label
-            "claimed_a_cause_when_undecidable": {"k": sum(predicted[r] != "normal" for r in hidden), "n": len(hidden)},
+            "claimed_a_cause_when_undecidable": _ratio(sum(predicted[r] != "normal" for r in hidden), len(hidden)),
         }  # fmt: skip
     # a fault family that was absent from training can only be mislabelled
     families = sorted({label(truth[r]) for r in split.runs["train"]} - {"normal"})

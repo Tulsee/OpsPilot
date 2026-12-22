@@ -1,5 +1,7 @@
 # Demo script (about six minutes)
 
+A captioned 92-second recording of these steps, made with the fixed playbook: [demo.mp4](demo.mp4).
+
 Prepare with `uv run opspilot demo --no-investigate`, then `uv run opspilot serve`. No internet or live
 backend is needed. Everything shown is synthetic: say so at the start.
 

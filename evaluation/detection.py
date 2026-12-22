@@ -194,6 +194,14 @@ def _alerts(detector: Any, run: str, rows: Sequence[FeatureRow], cfg: Any) -> li
     return merged
 
 
+def thinned(points: list[tuple[float, float]], steps: int = 60) -> list[list[float]]:
+    """For drawing only: the first point in each small step of recall, and the last one."""
+    first: dict[int, tuple[float, float]] = {}
+    for p in points:
+        first.setdefault(int(p[0] * steps), p)
+    return [[round(r, 4), round(p, 4)] for r, p in [*first.values(), points[-1]]]
+
+
 def window_score(name: str, row: FeatureRow, rules: Any, robust: Any, forest: Any) -> float:
     """Continuous score behind each detector's yes/no answer. Higher is more abnormal."""
     cfg = rules.cfg
@@ -206,7 +214,8 @@ def window_score(name: str, row: FeatureRow, rules: Any, robust: Any, forest: An
     if name == "D2_robust":
         zs = [robust.z(row, s.feature, s.min_scale) for s in cfg.robust.features.values()]
         return max((z for z in zs if z is not None), default=0.0)
-    return float(forest.score(row))
+    # each service has its own limit, so only the distance to it can be compared between services
+    return float(forest.score(row) - forest.threshold[row.service])
 
 
 def evaluate(split_name: str, data_root: Path, out: Path) -> dict[str, Any]:
@@ -263,7 +272,7 @@ def evaluate(split_name: str, data_root: Path, out: Path) -> dict[str, Any]:
             "window": {"tp": tp, "fp": fp, "fn": fn, "precision": p, "recall": rec, "f1": f1},
             "pr_auc": round(average_precision(truth_flags, scores), 4) if ranked else None,
             "positive_windows": [sum(truth_flags), len(truth_flags)],
-            "curve": curve(truth_flags, scores) if ranked else None,
+            "curve": thinned(curve(truth_flags, scores)) if ranked else None,
             "per_scenario": {k: f"{v[0]}/{v[1]}" for k, v in sorted(scenario.items())},
         }
         per_run[name] = hits

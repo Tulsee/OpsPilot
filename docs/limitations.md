@@ -23,7 +23,7 @@
   observations that do not support them. The evidence gate removes such claims; it cannot make the
   model reason better.
 - Output may differ between machines and Ollama versions, even at temperature 0.
-- Larger models need more memory than the test laptop had free.
+- `qwen3.5:4b` answers better but needs up to 6.7 GB. It has not been scored on the held-out runs.
 
 ## Live metrics
 

@@ -47,7 +47,7 @@ ALERT_VISIBLE = 135  # two persistent 60 s windows plus 15 s allowed lateness
 HEALTHY_OFFSET, HEALTHY_LENGTH = 360, 255
 
 
-LOW_MEMORY = 2_000_000_000
+LOW_MEMORY = 6_000_000_000
 
 
 class LlmSpec(BaseModel):

@@ -4,14 +4,27 @@
 
 Counts with 95% Wilson intervals. An abstention on an answerable case counts as wrong. False confident means claiming one cause for a healthy or undecidable run.
 
-| Method | Correct first cause | Correct in top three | Undecidable handled | Healthy recognised | False confident |
+| Method | Correct first cause | Correct in top three | Undecidable handled | Healthy recognised | False confident | Mean over scenarios |
+|---|---|---|---|---|---|---|
+| A0 Fixed playbook, no model | 28/28 (0.88-1.00) | 28/28 (0.88-1.00) | 4/4 | 8/8 (0.68-1.00) | 0/12 (0.00-0.24) | 1.00 |
+| A1 Model, initial observations | 4/28 (0.06-0.32) | 14/28 (0.33-0.67) | 0/4 | 0/8 (0.00-0.32) | 12/12 (0.76-1.00) | 0.18 |
+| A2 A1 + runbooks | 4/28 (0.06-0.32) | 16/28 (0.39-0.73) | 0/4 | 0/8 (0.00-0.32) | 12/12 (0.76-1.00) | 0.18 |
+| A3 Model, playbook tools + runbooks | 5/28 (0.08-0.36) | 15/28 (0.36-0.70) | 0/4 | 0/8 (0.00-0.32) | 12/12 (0.76-1.00) | 0.20 |
+| A4 Model, adaptive tools, no evidence gate | 4/28 (0.06-0.32) | 16/28 (0.39-0.73) | 0/4 | 0/8 (0.00-0.32) | 12/12 (0.76-1.00) | 0.18 |
+| A5 Full system: A4 + evidence gate | 28/28 (0.88-1.00) | 28/28 (0.88-1.00) | 4/4 | 8/8 (0.68-1.00) | 0/12 (0.00-0.24) | 1.00 |
+
+### Coverage and completion
+
+Coverage is the share of answerable runs where a cause was named. Accuracy when answering counts single-cause runs only.
+
+| Method | Coverage | Accuracy when answering | Finished within budget | Fell back to the rules | Tool requests that returned data |
 |---|---|---|---|---|---|
-| A0 Fixed playbook, no model | 28/28 (0.88-1.00) | 28/28 (0.88-1.00) | 4/4 | 8/8 (0.68-1.00) | 0/12 (0.00-0.24) |
-| A1 Model, initial observations | 4/28 (0.06-0.32) | 14/28 (0.33-0.67) | 0/4 | 0/8 (0.00-0.32) | 12/12 (0.76-1.00) |
-| A2 A1 + runbooks | 4/28 (0.06-0.32) | 16/28 (0.39-0.73) | 0/4 | 0/8 (0.00-0.32) | 12/12 (0.76-1.00) |
-| A3 Model, playbook tools + runbooks | 5/28 (0.08-0.36) | 15/28 (0.36-0.70) | 0/4 | 0/8 (0.00-0.32) | 12/12 (0.76-1.00) |
-| A4 Model, adaptive tools, no evidence gate | 4/28 (0.06-0.32) | 16/28 (0.39-0.73) | 0/4 | 0/8 (0.00-0.32) | 12/12 (0.76-1.00) |
-| A5 Full system: A4 + evidence gate | 28/28 (0.88-1.00) | 28/28 (0.88-1.00) | 4/4 | 8/8 (0.68-1.00) | 0/12 (0.00-0.24) |
+| A0 | 32/32 (0.89-1.00) | 28/28 (0.88-1.00) | 44/44 (0.92-1.00) | 0/44 (0.00-0.08) | 395/396 (0.99-1.00) |
+| A1 | 32/32 (0.89-1.00) | 4/28 (0.06-0.32) | 44/44 (0.92-1.00) | 0/44 (0.00-0.08) | 176/176 (0.98-1.00) |
+| A2 | 32/32 (0.89-1.00) | 4/28 (0.06-0.32) | 44/44 (0.92-1.00) | 0/44 (0.00-0.08) | 220/220 (0.98-1.00) |
+| A3 | 32/32 (0.89-1.00) | 5/28 (0.08-0.36) | 44/44 (0.92-1.00) | 0/44 (0.00-0.08) | 396/396 (0.99-1.00) |
+| A4 | 32/32 (0.89-1.00) | 4/28 (0.06-0.32) | 44/44 (0.92-1.00) | 0/44 (0.00-0.08) | 348/348 (0.99-1.00) |
+| A5 | 32/32 (0.89-1.00) | 28/28 (0.88-1.00) | 44/44 (0.92-1.00) | 0/44 (0.00-0.08) | 348/348 (0.99-1.00) |
 
 ### Evidence and cost
 
@@ -81,14 +94,26 @@ Same runs, bootstrap over runs. An interval that includes 0 shows no clear diffe
 
 ### Detection
 
-44 runs, 5.6 healthy service-hours. Delay is from fault start to alert.
+44 runs, 5.6 healthy service-hours. Delay is from fault start to alert. PR-AUC needs a score, so the combined detector has none.
 
-| Detector | Faults found | False alerts | Median delay (s) | Window precision | Window recall | Window F1 |
-|---|---|---|---|---|---|---|
-| D1 rules | 40/40 (0.91-1.00) | 0 | 129.0 | 1.000 | 0.950 | 0.974 |
-| D2 robust | 36/40 (0.77-0.96) | 0 | 128.6 | 1.000 | 0.950 | 0.974 |
-| D3 isolation forest | 36/40 (0.77-0.96) | 4 | 128.6 | 0.769 | 0.841 | 0.803 |
-| D4 rules plus forest | 40/40 (0.91-1.00) | 4 | 129.0 | 0.790 | 0.950 | 0.862 |
+| Detector | Faults found | False alerts | Median delay (s) | Window precision | Window recall | Window F1 | PR-AUC |
+|---|---|---|---|---|---|---|---|
+| D1 rules | 40/40 (0.91-1.00) | 0 | 129.0 | 1.000 | 0.950 | 0.974 | 0.977 |
+| D2 robust | 36/40 (0.77-0.96) | 0 | 128.6 | 1.000 | 0.950 | 0.974 | 0.965 |
+| D3 isolation forest | 36/40 (0.77-0.96) | 4 | 128.6 | 0.769 | 0.841 | 0.803 | 0.868 |
+| D4 rules plus forest | 40/40 (0.91-1.00) | 4 | 129.0 | 0.790 | 0.950 | 0.862 | none |
+
+### Alert grouping
+
+Two alerts belong together when both overlap the same injected fault.
+
+| Measure | Count |
+|---|---|
+| Pairs of alerts correctly together | 368 |
+| Pairs wrongly together | 0 |
+| Pairs wrongly apart | 0 |
+| Runs with a fault and exactly one incident | 36/36 |
+| Incidents opened in healthy runs | 0 |
 
 ### Runbook retrieval
 
@@ -103,11 +128,31 @@ Same runs, bootstrap over runs. An interval that includes 0 shows no clear diffe
 
 ### Resources
 
-4 cores, 16.9 GB RAM, CPU only, model qwen3.5:0.8b. Server start 4.48 s, idle 189 MB.
+4 cores, 16.9 GB RAM, CPU only, model qwen3.5:0.8b. Server start 3.91 s, idle 333 MB.
 
 | Investigation | Seconds | App peak MB | Ollama peak MB | Lowest free RAM MB |
 |---|---|---|---|---|
-| playbook, cold | 8.78 | 472 | 60 | 3487 |
-| playbook, warm | 3.71 | 640 | 60 | 3283 |
-| agentic, cold model | 65.39 | 641 | 1458 | 1899 |
-| agentic, warm model | 47.28 | 641 | 1462 | 1843 |
+| playbook, cold | 4.61 | 621 | 55 | 6744 |
+| playbook, warm | 0.85 | 636 | 55 | 6746 |
+| agentic, cold model | 53.31 | 641 | 1452 | 5391 |
+| agentic, warm model | 35.27 | 641 | 1452 | 5437 |
+
+### Choice of local model
+
+Identical prompts from development runs, one model at a time, output before the evidence gate. Failed answers count as wrong.
+
+| Model | Prompts answered | Timeouts | Valid JSON | Valid tool calls | Citations that exist | Citations that support | Correct first cause | Seconds p50 / p95 | Model peak MB | Lowest free RAM MB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| qwen3.5:0.8b | 20/20 | 0 | 20/20 (0.84-1.00) | 19/19 (0.83-1.00) | 62/62 (0.94-1.00) | 7/62 (0.06-0.21) | 2/8 (0.07-0.59) | 11.9 / 33.8 | 2372 | 4812 |
+| qwen3:1.7b | 20/20 | 0 | 20/20 (0.84-1.00) | 30/30 (0.89-1.00) | 100/100 (0.96-1.00) | 17/100 (0.11-0.26) | 3/8 (0.14-0.69) | 17.8 / 33.1 | 3579 | 3816 |
+| qwen3:4b-instruct | 20/20 | 0 | 18/20 (0.70-0.97) | 30/30 (0.89-1.00) | 50/50 (0.93-1.00) | 21/50 (0.29-0.56) | 7/8 (0.53-0.98) | 63.8 / 125.2 | 5979 | 1623 |
+| qwen3.5:4b | 20/20 | 0 | 20/20 (0.84-1.00) | 20/20 (0.84-1.00) | 67/67 (0.95-1.00) | 20/67 (0.20-0.42) | 8/8 (0.68-1.00) | 36.7 / 83.1 | 6692 | 1284 |
+
+### Supervised baseline
+
+Exploratory: added after the test runs had been scored. Random forest trained on 36 sessions. When a fault family was left out of training, 15 of 18 such runs got another cause and 3 were called normal.
+
+| Runs | Correct cause | Healthy recognised | Claimed a cause in undecidable runs |
+|---|---|---|---|
+| dev | 13/14 (0.69-0.99) | 6/6 (0.61-1.00) | 2/2 |
+| test | 24/28 (0.69-0.94) | 8/8 (0.68-1.00) | 4/4 |
