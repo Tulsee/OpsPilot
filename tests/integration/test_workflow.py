@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import timedelta
 
 import pytest
@@ -384,3 +385,17 @@ def test_standard_checks_run_when_the_planner_leaves_the_cause_open(make):
     assert "get_recent_changes" in [c.tool for c in calls]
     assert len(calls) <= 12 and lazy.calls == 2
     assert row(rt, m.Investigation, inv).disposition == "supported_hypothesis"
+
+
+def test_search_model_is_loaded_before_the_first_job(make):
+    rt, inc, _ = make()
+    order = []
+    run_once = rt.worker.run_once
+    rt.index.embedder.load = lambda: order.append("load")
+    rt.worker.run_once = lambda: order.append("job") or run_once()
+    rt.worker.start()
+    deadline = time.monotonic() + 10
+    while "job" not in order and time.monotonic() < deadline:
+        time.sleep(0.02)
+    rt.worker.stop()
+    assert order[0] == "load"

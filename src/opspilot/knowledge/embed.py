@@ -19,6 +19,8 @@ class Embedder(Protocol):
     @property
     def dimension(self) -> int: ...
 
+    def load(self) -> Any: ...
+
     def encode(self, texts: Sequence[str]) -> list[list[float]]: ...
 
 
@@ -26,6 +28,9 @@ class HashEmbedder:
     """Deterministic feature hashing. For tests and offline smoke runs, not semantic search."""
 
     name, dimension = "hash-256", 256
+
+    def load(self) -> None:
+        """Nothing to load."""
 
     def encode(self, texts: Sequence[str]) -> list[list[float]]:
         out = []
@@ -45,7 +50,7 @@ class SentenceTransformerEmbedder:
         self._model: Any = None
         self._dimension: int | None = None
 
-    def _load(self) -> Any:
+    def load(self) -> Any:
         if self._model is None:
             from sentence_transformers import SentenceTransformer
 
@@ -69,7 +74,7 @@ class SentenceTransformerEmbedder:
     def encode(self, texts: Sequence[str]) -> list[list[float]]:
         missing = [t for t in dict.fromkeys(texts) if not self._path(t).exists()]
         if missing:
-            model = self._load()
+            model = self.load()
             for t in missing:
                 if len(model.tokenizer.encode(t)) > model.max_seq_length:
                     raise ValueError("text exceeds the embedding model input limit")

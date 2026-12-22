@@ -47,6 +47,10 @@ class Worker:
         return self._thread is not None and self._thread.is_alive()
 
     def _loop(self) -> None:
+        try:  # loading the search model can take longer than a tool call may
+            self.index.warm_up()
+        except Exception:
+            log.warning("search model could not be loaded; runbook search will be lexical")
         while not self._stop.is_set():
             try:
                 busy = self.run_once()

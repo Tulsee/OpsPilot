@@ -103,6 +103,10 @@ class KnowledgeIndex:
         with session_scope(self.engine) as s:
             return s.scalar(select(m.IndexVersion.version).where(m.IndexVersion.active))
 
+    def warm_up(self) -> None:
+        if self.embedder:
+            self.embedder.load()
+
     # -- build --------------------------------------------------------------
 
     def build(self, source: str | Path) -> str:
