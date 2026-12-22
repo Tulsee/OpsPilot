@@ -1,0 +1,19 @@
+version: "1"
+prompt_version: hypotheses_v1
+playbook_version: "1"
+followups_per_round: 3
+tool_timeout_seconds: 8
+max_interval_seconds: 1800
+max_hypotheses: 4
+change_lookback_seconds: 900
+baseline_seconds: 300
+# A comparison is "abnormal" when value - baseline > delta AND value > ratio * baseline.
+signals:
+  http_p95_latency: {delta: 150, ratio: 1.8}
+  http_error_rate: {delta: 0.04, ratio: 0}
+  http_request_rate: {delta: 1.0, ratio: 1.6}
+  db_pool_wait_p95: {delta: 100, ratio: 5}
+  db_query_p95: {delta: 100, ratio: 4}
+  queue_delay_p95: {delta: 100, ratio: 5}
+  dependency_p95_latency: {delta: 150, ratio: 1.8}
+  dependency_error_rate: {delta: 0.04, ratio: 0}
