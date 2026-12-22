@@ -28,12 +28,12 @@
 ## Live metrics
 
 - Only Prometheus metrics are read live. Logs and traces need a recorded run.
-- The adapter was tested against a fake server that follows the Prometheus HTTP API, not against a real
-  Prometheus server.
+- The adapter was tested with Prometheus 3.5.0 in a container, scraping the live lab through one injected
+  fault. It has not run for days or against a production server.
 - An incident that is open at midnight UTC starts again in the next day's run.
 
 ## Operation
 
 - Single operator, single machine, one investigation at a time, no user accounts.
-- The compose file was checked for valid syntax only. The containers were not started.
+- The containers in `compose.yaml` were started and tested once, on Docker Desktop for Windows only.
 - The network-link adapter uses invented data and illustrative thresholds.

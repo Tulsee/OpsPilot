@@ -1,10 +1,11 @@
 # Optional infrastructure. OpsPilot, Ollama and the lab run natively on the host.
 #   docker compose up -d                            Qdrant server (then set QDRANT_URL)
 #   docker compose --profile observability up -d    also Prometheus, scraping the live lab
+name: opspilot
 services:
   qdrant:
     image: qdrant/qdrant:${QDRANT_IMAGE_TAG:?copy .env.example to .env}
-    ports: ["127.0.0.1:6333:6333"]
+    ports: ["127.0.0.1:${QDRANT_PORT:-6333}:6333"]
     volumes: ["qdrant_data:/qdrant/storage"]
     mem_limit: 1g
     restart: unless-stopped
@@ -12,7 +13,7 @@ services:
   prometheus:
     image: prom/prometheus:${PROMETHEUS_IMAGE_TAG:?copy .env.example to .env}
     profiles: [observability]
-    ports: ["127.0.0.1:9090:9090"]
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ./configs/prometheus.yaml:/etc/prometheus/prometheus.yml:ro

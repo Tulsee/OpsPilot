@@ -16,6 +16,7 @@ POLICY = load_policy("configs/evidence_policy.yaml")
 
 class Fake:
     name = "fake"
+    last_usage: dict = {}
 
     def __init__(self, *replies):
         self.replies, self.prompts = list(replies), []
