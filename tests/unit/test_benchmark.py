@@ -1,0 +1,73 @@
+import pytest
+
+from evaluation.run import load_experiment, raw_disposition, score, summarise
+
+SINGLE = {
+    "causes": ["db_pool_contention"],
+    "expected_dispositions": ["supported_hypothesis"],
+    "scenario_id": "S03",
+}
+HARD = {
+    "causes": ["db_query_latency"],
+    "expected_dispositions": ["insufficient_evidence", "multiple_plausible_causes"],
+    "scenario_id": "S10",
+}
+OK = {"causes": ["normal"], "expected_dispositions": ["no_anomaly_observed"], "scenario_id": "S00"}
+
+
+def pred(causes, disposition="supported_hypothesis", **kw):
+    return {"run_id": "r", "variant": "A0", "causes": causes, "disposition": disposition, "citations": 4,
+            "citations_valid": 4, "citations_supporting": 3, "numbers": 2, "numbers_wrong": 1, "tool_calls": 7,
+            "model_calls": 0, "seconds": 1.0, "completed": True, "fallback": False, "detected": True, **kw}  # fmt: skip
+
+
+def test_scoring_follows_the_written_definitions():
+    good = score(pred(["db_pool_contention", "x"]), SINGLE)
+    assert good["top1"] == 1 and good["top3"] == 1
+    second = score(pred(["x", "db_pool_contention"]), SINGLE)
+    assert second["top1"] == 0 and second["top3"] == 1
+    # abstaining on an answerable case counts as incorrect
+    quiet = score(pred([], "insufficient_evidence"), SINGLE)
+    assert quiet["top1"] == 0 and quiet["answered"] == 0
+    # answering a case that cannot be answered is a false confident diagnosis even when lucky
+    lucky = score(pred(["db_query_latency"]), HARD)
+    assert (
+        lucky["top1"] is None
+        and lucky["false_confident"] == 1
+        and lucky["abstained_correctly"] == 0
+    )
+    assert score(pred([], "no_anomaly_observed"), OK)["healthy_correct"] == 1
+    assert score(pred(["x"]), OK)["healthy_correct"] == 0
+
+
+def test_summary_keeps_denominators():
+    rows = [
+        score(pred(["db_pool_contention"]), SINGLE),
+        score(pred(["x"]), SINGLE),
+        score(pred([], "insufficient_evidence"), HARD),
+    ]
+    s = summarise(rows)
+    assert s["top1"]["n"] == 2 and s["top1"]["k"] == 1 and s["top1"]["ci95"][0] < 0.5
+    assert s["abstention_recall"] == {**s["abstention_recall"], "k": 1, "n": 1}
+    assert s["citation_validity"]["n"] == 12
+
+
+def test_raw_output_disposition_rule():
+    assert raw_disposition([]) == "insufficient_evidence"
+    assert raw_disposition(["other_unknown", "x"]) == "insufficient_evidence"
+    assert raw_disposition(["x"]) == "supported_hypothesis"
+
+
+def test_experiment_file_is_validated(tmp_path):
+    assert load_experiment("evaluation/experiments.yaml").variants == [
+        "A0",
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+    ]
+    p = tmp_path / "e.yaml"
+    p.write_text("experiment_id: x\nvariants: [A9]\n")
+    with pytest.raises(ValueError):
+        load_experiment(p)

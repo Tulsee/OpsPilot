@@ -15,6 +15,7 @@ from opspilot.timeutil import from_us, to_us
 from opspilot.tools.config import AgentConfig
 
 ALERT_DELAY = timedelta(seconds=120 + 15)  # two persistent windows plus allowed lateness
+NEXT_WINDOW = timedelta(seconds=60 + 15)  # when the window after the last abnormal one is known
 
 
 class InvestigationScope(StrictModel):
@@ -69,8 +70,9 @@ def build_scope(
     as_of = from_us(inv.as_of_us)
     start = from_us(inc.start_us)
     end = min(from_us(inc.last_seen_us) if inc.origin == "manual" else as_of, as_of)
-    if inc.origin == "detector" and inc.recovered_us:
-        end = min(end, from_us(inc.last_seen_us))
+    last_seen = from_us(inc.last_seen_us)
+    if inc.origin == "detector" and last_seen + NEXT_WINDOW <= as_of:
+        end = min(end, last_seen)  # by the cutoff, a later healthy window had already closed
     if end - start < timedelta(seconds=60):
         end = min(as_of, start + timedelta(seconds=60))
     if to_us(end) <= to_us(start):

@@ -314,22 +314,20 @@ class InvestigationSteps:
 
     # -- deterministic orchestration ----------------------------------------
 
-    def run_playbook(self, investigation_id: str) -> InvestigationState:
-        """Model-free run used as the baseline and when no graph runtime is wanted."""
+    def run_inline(self, investigation_id: str) -> InvestigationState:
+        """The same steps as the graph, in process and without checkpoints (benchmarks, tests)."""
         state: InvestigationState = {"investigation_id": investigation_id}
         for step in (self.start, self.collect, self.retrieve):
             state.update(step(state))
         while True:
             state.update(self.plan(state))
-            if state["pending_tool_calls"]:
-                state.update(self.execute(state))
-            else:
-                state["planner_stopped"] = True
-            state.update(self.hypothesize(state))
-            state.update(self.verify(state))
+            if not state["pending_tool_calls"]:
+                break
+            state.update(self.execute(state))
             if not self.wants_more(state):
                 break
-        state.update(self.draft(state))
+        for step in (self.hypothesize, self.verify, self.draft):
+            state.update(step(state))
         return state
 
 

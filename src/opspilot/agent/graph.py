@@ -21,8 +21,8 @@ def build_graph(steps: InvestigationSteps, checkpointer: Any) -> Any:
     def route_plan(state: InvestigationState) -> str:
         return "execute" if state["pending_tool_calls"] else "hypothesize"
 
-    def route_verification(state: InvestigationState) -> str:
-        return "plan" if steps.wants_more(state) else "draft"
+    def route_execution(state: InvestigationState) -> str:
+        return "plan" if steps.wants_more(state) else "hypothesize"
 
     def plan(state: InvestigationState) -> InvestigationState:
         out = steps.plan(state)
@@ -52,9 +52,11 @@ def build_graph(steps: InvestigationSteps, checkpointer: Any) -> Any:
     g.add_conditional_edges(
         "plan", route_plan, {"execute": "execute", "hypothesize": "hypothesize"}
     )
-    g.add_edge("execute", "hypothesize")
+    g.add_conditional_edges(
+        "execute", route_execution, {"plan": "plan", "hypothesize": "hypothesize"}
+    )
     g.add_edge("hypothesize", "verify")
-    g.add_conditional_edges("verify", route_verification, {"plan": "plan", "draft": "draft"})
+    g.add_edge("verify", "draft")
     g.add_edge("draft", "review")
     g.add_edge("review", "finalize")
     g.add_edge("finalize", END)

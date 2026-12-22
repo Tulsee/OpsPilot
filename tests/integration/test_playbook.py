@@ -54,7 +54,7 @@ def investigate(lab_db, catalog, tmp_path):
         steps = InvestigationSteps(
             engine, catalog, index, AGENT, load_policy("configs/evidence_policy.yaml"), None
         )
-        return s, engine, inv, steps.run_playbook(inv)
+        return s, engine, inv, steps.run_inline(inv)
 
     yield go
     for i in opened:

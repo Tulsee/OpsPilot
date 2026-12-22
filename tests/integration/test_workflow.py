@@ -350,3 +350,25 @@ def test_lease_heartbeat_extends_lease(make):
     before = row(rt, m.Job, job.job_id).lease_until_us
     assert q.renew(job.job_id, "w1") and row(rt, m.Job, job.job_id).lease_until_us > before
     assert q.renew(job.job_id, "impostor") is False
+
+
+def test_model_is_asked_for_hypotheses_once_after_collection(make):
+    trace = {"calls": [{"tool": "get_trace_summary", "service": "orders"}], "stop": False}
+    logs = {"calls": [{"tool": "get_log_summary", "service": "payments"}], "stop": False}
+    fake = ScriptedModel([trace, logs], POOL)
+    rt, inc, _ = make(provider=fake)
+    start(rt, inc, "agentic")
+    rt.worker.run_once()
+    assert fake.calls == 3  # two plans, one hypothesis step
+
+
+def test_window_end_uses_only_what_was_known_at_the_cutoff(make):
+    rt, inc, _ = make()
+    early = start(rt, inc, key="a", seconds=(inc.last_seen_us - inc.start_us) // 1_000_000 + 30)
+    late = start(rt, inc, key="b", seconds=(inc.last_seen_us - inc.start_us) // 1_000_000 + 100)
+    rt.worker.run_once()
+    rt.worker.run_once()
+    a, b = row(rt, m.Investigation, early), row(rt, m.Investigation, late)
+    # 30 s after the last abnormal window nobody can know that it was the last one
+    assert a.scope["window_end"] == a.scope["as_of"]
+    assert b.scope["window_end"] < b.scope["as_of"]
