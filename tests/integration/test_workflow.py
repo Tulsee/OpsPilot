@@ -372,3 +372,15 @@ def test_window_end_uses_only_what_was_known_at_the_cutoff(make):
     # 30 s after the last abnormal window nobody can know that it was the last one
     assert a.scope["window_end"] == a.scope["as_of"]
     assert b.scope["window_end"] < b.scope["as_of"]
+
+
+def test_standard_checks_run_when_the_planner_leaves_the_cause_open(make):
+    lazy = ScriptedModel([{"calls": [], "stop": True}], {"hypotheses": []})
+    rt, inc, _ = make("S05", provider=lazy)
+    inv = start(rt, inc, "agentic")
+    rt.worker.run_once()
+    with session_scope(rt.engine) as s:
+        calls = s.scalars(select(m.ToolCall).order_by(m.ToolCall.seq)).all()
+    assert "get_recent_changes" in [c.tool for c in calls]
+    assert len(calls) <= 12 and lazy.calls == 2
+    assert row(rt, m.Investigation, inv).disposition == "supported_hypothesis"

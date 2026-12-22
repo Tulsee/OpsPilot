@@ -27,7 +27,7 @@ from opspilot.tools.config import AgentConfig
 from opspilot.tools.ledger import EvidenceLedger
 from opspilot.tools.registry import BudgetExceeded, ToolRegistry
 from opspilot.tools.scope import InvestigationScope, build_scope
-from opspilot.verification.policy import EvidencePolicy
+from opspilot.verification.policy import EvidencePolicy, assess
 from opspilot.verification.verifier import Verifier
 
 
@@ -216,6 +216,19 @@ class InvestigationSteps:
             "warnings": state["warnings"],
         }  # fmt: skip
 
+    def complete(self, state: InvestigationState) -> InvestigationState:
+        """Run the standard checks a planner left out, unless some cause is already supported."""
+        if self._uses_model(state):
+            scope = self._scope(state)
+            verdicts = assess(self.policy, self._evidence(state), scope.services)
+            if not any(v.verdict == "supported" for v in verdicts.values()):
+                for round_ in range(2):
+                    for c in self.playbook_calls(scope, round_):
+                        if self.registry.calls_used(scope) < self.registry.max_calls:
+                            why = f"{c['purpose']} (standard check the planner left open)"
+                            self._call(state, c["tool"], c["arguments"], why)
+        return {"warnings": state["warnings"]}
+
     def hypothesize(self, state: InvestigationState) -> InvestigationState:
         scope, evidence = self._scope(state), self._evidence(state)
         proposed: list[Hypothesis] | None = None
@@ -326,7 +339,7 @@ class InvestigationSteps:
             state.update(self.execute(state))
             if not self.wants_more(state):
                 break
-        for step in (self.hypothesize, self.verify, self.draft):
+        for step in (self.complete, self.hypothesize, self.verify, self.draft):
             state.update(step(state))
         return state
 

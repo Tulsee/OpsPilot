@@ -19,10 +19,10 @@ def build_graph(steps: InvestigationSteps, checkpointer: Any) -> Any:
         return {"review": interrupt({"draft_report_id": state["draft_report_id"]})}
 
     def route_plan(state: InvestigationState) -> str:
-        return "execute" if state["pending_tool_calls"] else "hypothesize"
+        return "execute" if state["pending_tool_calls"] else "complete"
 
     def route_execution(state: InvestigationState) -> str:
-        return "plan" if steps.wants_more(state) else "hypothesize"
+        return "plan" if steps.wants_more(state) else "complete"
 
     def plan(state: InvestigationState) -> InvestigationState:
         out = steps.plan(state)
@@ -37,6 +37,7 @@ def build_graph(steps: InvestigationSteps, checkpointer: Any) -> Any:
         ("retrieve", "Retrieving applicable runbooks", steps.retrieve),
         ("plan", "Choosing follow-up checks", plan),
         ("execute", "Running read-only tools", steps.execute),
+        ("complete", "Checking for skipped observations", steps.complete),
         ("hypothesize", "Comparing candidate causes", steps.hypothesize),
         ("verify", "Verifying citations and coverage", steps.verify),
         ("draft", "Saving the draft report", steps.draft),
@@ -49,12 +50,9 @@ def build_graph(steps: InvestigationSteps, checkpointer: Any) -> Any:
     g.add_edge("start", "collect")
     g.add_edge("collect", "retrieve")
     g.add_edge("retrieve", "plan")
-    g.add_conditional_edges(
-        "plan", route_plan, {"execute": "execute", "hypothesize": "hypothesize"}
-    )
-    g.add_conditional_edges(
-        "execute", route_execution, {"plan": "plan", "hypothesize": "hypothesize"}
-    )
+    g.add_conditional_edges("plan", route_plan, {"execute": "execute", "complete": "complete"})
+    g.add_conditional_edges("execute", route_execution, {"plan": "plan", "complete": "complete"})
+    g.add_edge("complete", "hypothesize")
     g.add_edge("hypothesize", "verify")
     g.add_edge("verify", "draft")
     g.add_edge("draft", "review")

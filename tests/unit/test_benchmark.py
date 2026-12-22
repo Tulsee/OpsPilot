@@ -71,3 +71,50 @@ def test_experiment_file_is_validated(tmp_path):
     p.write_text("experiment_id: x\nvariants: [A9]\n")
     with pytest.raises(ValueError):
         load_experiment(p)
+
+
+def test_every_cause_has_a_relevant_document_and_misleading_ones_are_ineligible():
+    from evaluation.conditions import RELEVANT, FixedDocuments, choose
+    from opspilot.knowledge.documents import load_corpus
+    from opspilot.verification.policy import load_policy
+
+    docs = load_corpus("knowledge")
+    assert set(load_policy("configs/evidence_policy.yaml").causes) - {"other_unknown"} <= set(
+        RELEVANT
+    )
+    for cause, doc_id in RELEVANT.items():
+        [d] = choose("relevant", cause, docs)
+        assert (
+            d.meta.doc_id == doc_id and d.meta.status == "approved" and d.meta.valid_until is None
+        )
+    bad = choose("misleading", "normal", docs)
+    assert all(d.meta.valid_until is not None for d in bad)
+    assert [h.rank for h in FixedDocuments(bad).search("q").hits] == [1, 2]
+
+
+def test_published_summary_is_built_only_from_result_files(tmp_path):
+    import json
+
+    from evaluation.run import score_file
+    from evaluation.summary import build
+
+    out = tmp_path / "art" / "e" / "dev"
+    (tmp_path / "truth").mkdir()
+    out.mkdir(parents=True)
+    for run, truth in (("r1", SINGLE), ("r2", HARD), ("r3", OK)):
+        (tmp_path / "truth" / f"{run}.json").write_text(json.dumps(truth))
+    rows = [pred(["db_pool_contention"], run_id="r1", variant=v) for v in ("A0", "A5")]
+    rows += [pred(["db_query_latency"], run_id="r2", variant=v) for v in ("A0", "A5")]
+    rows += [pred([], "no_anomaly_observed", run_id="r3", variant=v) for v in ("A0", "A5")]
+    (out / "predictions.jsonl").write_text("\n".join(map(json.dumps, rows)))
+    exp = load_experiment("evaluation/experiments.yaml")
+    score_file(out, tmp_path, exp)
+    hw = {"cores": 4}
+    manifest = {"experiment": exp.model_dump(), "commit": "abcdef123", "hardware": hw}
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    s = build(tmp_path / "art", tmp_path / "res", "e", "dev")
+    quality = s["tables"][0]
+    assert quality["rows"][0][1:] == ["1/1", "1/1", "0/1", "1/1", "1/2"]
+    assert {f["run"] for f in s["failures"]} == {"S10 A0", "S10 A5"}
+    assert "development" in s["title"] and s["limitations"]
+    assert "| 1/1 |" in (tmp_path / "res" / "tables.md").read_text(encoding="utf-8")

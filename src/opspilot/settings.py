@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     prometheus_url: str | None = None
     llm_enabled: bool = True
     ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen3:4b-instruct"
+    ollama_model: str = "qwen3.5:0.8b"
     llm_context_tokens: int = Field(4096, ge=1024, le=32768)
     llm_timeout_seconds: float = Field(60, gt=0, le=600)
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"

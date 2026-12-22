@@ -14,11 +14,13 @@ import shutil
 import subprocess
 import time
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import psutil
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -124,23 +126,36 @@ class Bench:
         )  # fmt: skip
         return Runtime(st, embedder=self.embedder)
 
-    def predict(self, run_id: str, variants: Sequence[str]) -> list[dict[str, Any]]:
+    @contextmanager
+    def opened(self, run_id: str) -> Iterator[tuple[Runtime, m.Incident, bool]]:
+        """A fresh database with this run ingested and detected."""
         shutil.copy(self.work / "template.db", self.work / f"{run_id}.db")
         rt = self._runtime(run_id)
         try:
             rt.ingest(self.data_root / "manifests" / f"{run_id}.json")
             rt.replay(run_id)
-            incident, detected = self._incident(rt, run_id)
+            yield rt, *self._incident(rt, run_id)
+        finally:
+            rt.close()
+            for f in self.work.glob(f"{run_id}.db*"):
+                f.unlink()
+
+    def predict(self, run_id: str, variants: Sequence[str]) -> list[dict[str, Any]]:
+        with self.opened(run_id) as (rt, incident, detected):
             out = []
             for v in variants:
                 if v == "A5" and "A4" in variants:
                     continue  # produced together with A4 from one trajectory
                 out += self._variant(rt, incident, detected, run_id, v, variants)
             return out
-        finally:
-            rt.close()
-            for f in self.work.glob(f"{run_id}.db*"):
-                f.unlink()
+
+    def investigate(self, rt: Runtime, inc: m.Incident, detected: bool, mode: str) -> str:
+        """Create an investigation at the common, label-independent cutoff."""
+        seconds = ALERT_VISIBLE + 120 if detected else HEALTHY_LENGTH
+        as_of = from_us(inc.start_us) + timedelta(seconds=seconds)
+        return create_investigation(
+            rt.engine, rt.catalog, inc.incident_id, as_of, mode, rt.agent_config, "benchmark"
+        )
 
     def _incident(self, rt: Runtime, run_id: str) -> tuple[m.Incident, bool]:
         with session_scope(rt.engine) as s:
@@ -161,10 +176,7 @@ class Bench:
         self, rt: Runtime, inc: m.Incident, detected: bool, run_id: str, variant: str,
         wanted: Sequence[str],
     ) -> list[dict[str, Any]]:  # fmt: skip
-        seconds = ALERT_VISIBLE + 120 if detected else HEALTHY_LENGTH
-        mode = "playbook" if variant == "A0" else "agentic"
-        as_of = from_us(inc.start_us) + timedelta(seconds=seconds)
-        inv = create_investigation(rt.engine, rt.catalog, inc.incident_id, as_of, mode, rt.agent_config, "benchmark")  # fmt: skip
+        inv = self.investigate(rt, inc, detected, "playbook" if variant == "A0" else "agentic")
         steps = rt.steps
         started = time.perf_counter()
         base = {"run_id": run_id, "variant": variant, "detected": detected}
@@ -204,7 +216,7 @@ class Bench:
         with session_scope(rt.engine) as s:
             row = s.get_one(m.Investigation, inv)
             tools = s.scalars(select(m.ToolCall).where(m.ToolCall.investigation_id == inv)).all()
-        fallback = state["hypothesis_origin"] == "playbook"
+        fallback = row.mode == "agentic" and state["hypothesis_origin"] == "playbook"
         return {
             "causes": causes, "disposition": disposition,
             "added_by_verifier": [c["cause_id"] for c in claims if c.get("origin") == "verifier"],
@@ -343,7 +355,8 @@ def run_experiments(
     runs = interleaved(split.runs[split_name], data_root)[:limit]
     out = Path("artifacts/experiments") / exp.experiment_id / split_name
     out.mkdir(parents=True, exist_ok=True)
-    files = [Path(config), *sorted(Path("configs").glob("*.yaml")), *sorted(Path("src/opspilot/agent/prompts").glob("*.md"))]  # fmt: skip
+    files = [Path(config), *sorted(Path("configs").glob("*.yaml"))]
+    files += sorted(f for f in Path("src/opspilot").rglob("*") if f.suffix in (".py", ".md"))
     digest = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
     manifest = out / "manifest.json"
     predictions = out / "predictions.jsonl"
@@ -351,7 +364,7 @@ def run_experiments(
         manifest.exists()
         and json.loads(manifest.read_text(encoding="utf-8"))["config_sha256"] != digest
     ):
-        raise ValueError(f"{out} holds results of another configuration; move it away first")
+        raise ValueError(f"{out} holds results of another version; move it away first")
     bench = Bench(exp, data_root, Path("var/bench") / split_name)
     manifest.write_text(
         json.dumps(
@@ -406,4 +419,12 @@ def score_file(out: Path, data_root: Path, exp: Experiment) -> dict[str, Any]:
         for r in scored if 0 in (r["top1"], r["abstained_correctly"], r["healthy_correct"])
     ]  # fmt: skip
     (out / "metrics.json").write_text(json.dumps(metrics, indent=1), encoding="utf-8")
+    flat = [
+        {"variant": v, **{k: x["value"] if isinstance(x, dict) else x for k, x in m_.items()}}
+        for v, m_ in metrics["variants"].items()
+    ]
+    pd.DataFrame(flat).to_csv(out / "metrics.csv", index=False)
+    pd.DataFrame(metrics["per_scenario"]).T.to_csv(out / "per_scenario.csv", index_label="scenario")
+    with (out / "errors.jsonl").open("w", encoding="utf-8", newline="\n") as f:
+        f.writelines(json.dumps(e) + "\n" for e in metrics["errors"])
     return metrics

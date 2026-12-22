@@ -114,3 +114,16 @@ def test_rendered_report_escapes_untrusted_text(investigate):
     p["incident"] = {**p["incident"], "title": "<script>alert(1)</script> [x](javascript:alert(1))"}
     text = render_markdown(p)
     assert "<script>" not in text and "](javascript" not in text
+
+
+@pytest.mark.parametrize("sid", ["S02", "S03", "S05", "S07"])
+def test_statements_rendered_from_facts_count_as_verified_numbers(investigate, sid):
+    from opspilot.verification.facts import describe, unverified_numbers
+
+    _, engine, inv, _ = investigate(sid)
+    evidence = EvidenceLedger(engine, inv).all()
+    facts = [e for e in evidence if e.kind != "document"]
+    assert facts
+    for e in facts:
+        assert unverified_numbers(describe(e), [e]) == [], describe(e)
+    assert unverified_numbers("orders latency rose to 987654 ms", facts) == ["987654"]

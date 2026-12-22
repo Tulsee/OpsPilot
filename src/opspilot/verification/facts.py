@@ -63,6 +63,8 @@ def describe(e: EvidenceRecord) -> str:
 
 def _values(e: EvidenceRecord) -> Iterable[float]:
     f = e.facts
+    if e.kind != "document":  # guidance text is not a measurement
+        yield from (float(x.replace(",", "")) for x in _NUMBER.findall(describe(e)))
     if e.kind == "metric_comparison":
         for key in ("value", "baseline", "delta", "ratio", "sample_count", "coverage"):
             if (v := f.get(key)) is not None:

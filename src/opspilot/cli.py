@@ -201,7 +201,7 @@ def _evaluate(st: Settings, a: argparse.Namespace) -> int:
     _use_checkout()
     from evaluation.run import run_experiments
 
-    return run_experiments(a.config, a.split, a.limit)
+    return run_experiments(a.config, a.split, a.limit, st.data_root)
 
 
 def _serve(st: Settings, _: argparse.Namespace) -> int:
