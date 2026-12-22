@@ -1,0 +1,47 @@
+{
+ "train_sessions": 36,
+ "classes": 9,
+ "splits": {
+  "dev": {
+   "top1": {
+    "k": 13,
+    "n": 14,
+    "ci95": [
+     0.6853073044604219,
+     0.9872781138877085
+    ]
+   },
+   "healthy_correct": {
+    "k": 6,
+    "n": 6
+   },
+   "claimed_a_cause_when_undecidable": {
+    "k": 2,
+    "n": 2
+   }
+  },
+  "test": {
+   "top1": {
+    "k": 24,
+    "n": 28,
+    "ci95": [
+     0.6850982695512267,
+     0.9430108706929821
+    ]
+   },
+   "healthy_correct": {
+    "k": 8,
+    "n": 8
+   },
+   "claimed_a_cause_when_undecidable": {
+    "k": 4,
+    "n": 4
+   }
+  }
+ },
+ "unseen_family_dev": {
+  "runs": 18,
+  "called_normal": 3,
+  "given_another_cause": 15
+ }
+}

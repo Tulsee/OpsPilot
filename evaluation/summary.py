@@ -45,8 +45,14 @@ def diagnosis_tables(m: dict[str, Any]) -> list[dict[str, Any]]:
             "Diagnosis quality",
             "Counts with 95% Wilson intervals. An abstention on an answerable case counts as wrong. "
             "False confident means claiming one cause for a healthy or undecidable run.",
-            ["Method", "Correct first cause", "Correct in top three", "Undecidable handled", "Healthy recognised", "False confident"],
-            [[f"{k} {METHODS[k]}", _r(s["top1"]), _r(s["top3"]), _r(s["abstention_recall"]), _r(s["healthy_correct"]), _r(s["false_confident"])] for k, s in v.items()],
+            ["Method", "Correct first cause", "Correct in top three", "Undecidable handled", "Healthy recognised", "False confident", "Mean over scenarios"],
+            [[f"{k} {METHODS[k]}", _r(s["top1"]), _r(s["top3"]), _r(s["abstention_recall"]), _r(s["healthy_correct"]), _r(s["false_confident"]), f"{m['macro'][k]:.2f}"] for k, s in v.items()],
+        ),
+        _table(
+            "Coverage and completion",
+            "Coverage is the share of answerable runs where a cause was named. Accuracy when answering counts single-cause runs only.",
+            ["Method", "Coverage", "Accuracy when answering", "Finished within budget", "Fell back to the rules", "Tool requests that returned data"],
+            [[k, _r(s["coverage"]), _r(s["selective_accuracy"]), _r(s["completion"]), _r(s["fallback_rate"]), _r(s["tool_calls_valid"])] for k, s in v.items()],
         ),
         _table(
             "Evidence and cost",
@@ -76,10 +82,51 @@ def detection_table(d: dict[str, Any]) -> dict[str, Any]:
         lo, hi = s["event_recall_ci95"]
         rows.append(
             [k.replace("_", " "), f"{s['detected']}/{s['faults']} ({lo:.2f}-{hi:.2f})", str(s["false_alerts"]), str(s["median_delay_s"]),
-             f"{w['precision']:.3f}", f"{w['recall']:.3f}", f"{w['f1']:.3f}"]
+             f"{w['precision']:.3f}", f"{w['recall']:.3f}", f"{w['f1']:.3f}", "none" if s["pr_auc"] is None else f"{s['pr_auc']:.3f}"]
         )  # fmt: skip
-    note = f"{d['runs']} runs, {d['healthy_service_hours']:g} healthy service-hours. Delay is from fault start to alert."
-    return _table("Detection", note, ["Detector", "Faults found", "False alerts", "Median delay (s)", "Window precision", "Window recall", "Window F1"], rows)  # fmt: skip
+    note = f"{d['runs']} runs, {d['healthy_service_hours']:g} healthy service-hours. Delay is from fault start to alert. PR-AUC needs a score, so the combined detector has none."
+    return _table("Detection", note, ["Detector", "Faults found", "False alerts", "Median delay (s)", "Window precision", "Window recall", "Window F1", "PR-AUC"], rows)  # fmt: skip
+
+
+def grouping_table(d: dict[str, Any]) -> dict[str, Any]:
+    g = d["grouping"]
+    rows = [
+        ["Pairs of alerts correctly together", str(g["pairs_tp"])],
+        ["Pairs wrongly together", str(g["pairs_fp"])],
+        ["Pairs wrongly apart", str(g["pairs_fn"])],
+        ["Runs with a fault and exactly one incident", f"{g['fault_runs_with_one_incident']}/{g['fault_runs']}"],
+        ["Incidents opened in healthy runs", str(g["incidents_in_healthy_runs"])],
+    ]  # fmt: skip
+    return _table("Alert grouping", g["rule"], ["Measure", "Count"], rows)
+
+
+def supervised_table(d: dict[str, Any]) -> dict[str, Any]:
+    rows = [
+        [name, _r(s["top1"]), _r(s["healthy_correct"]), _r(s["claimed_a_cause_when_undecidable"])]
+        for name, s in d["splits"].items()
+    ]
+    u = d["unseen_family_dev"]
+    note = (
+        f"Exploratory: added after the test runs had been scored. Random forest trained on {d['train_sessions']} sessions. "
+        f"When a fault family was left out of training, {u['given_another_cause']} of {u['runs']} such runs got another cause "
+        f"and {u['called_normal']} were called normal."
+    )
+    return _table("Supervised baseline", note, ["Runs", "Correct cause", "Healthy recognised", "Claimed a cause in undecidable runs"], rows)  # fmt: skip
+
+
+def model_table(d: dict[str, Any]) -> dict[str, Any]:
+    rows = []
+    for name, s in d["models"].items():
+        note = f"{s['answered']}/{d['prompts']}" + (" (stopped: memory)" if s["stopped_for_memory"] else "")  # fmt: skip
+        rows.append(
+            [name, note, str(s["timeouts"]), _r(s["parsed"]), _r(s["valid_tool_calls"]), _r(s["citations_exist"]), _r(s["citations_support"]), _r(s["first_cause"]),
+             f"{s['seconds_p50']} / {s['seconds_p95']}", str(s["model_peak_mb"]), str(s["lowest_free_mb"])]
+        )  # fmt: skip
+    return _table(
+        "Choice of local model",
+        "Identical prompts from development runs, one model at a time, output before the evidence gate. Failed answers count as wrong.",
+        ["Model", "Prompts answered", "Timeouts", "Valid JSON", "Valid tool calls", "Citations that exist", "Citations that support", "Correct first cause", "Seconds p50 / p95", "Model peak MB", "Lowest free RAM MB"], rows,
+    )  # fmt: skip
 
 
 def retrieval_table(d: dict[str, Any]) -> dict[str, Any]:
@@ -120,6 +167,8 @@ def build(artifacts: Path, results: Path, experiment: str, split: str) -> dict[s
         "retrieval": artifacts / "retrieval" / f"retrieval_{split}.json",
         "conditions": artifacts / experiment / f"conditions-{split}" / "metrics.json",
         "resources": results / "resources.json",
+        "supervised": results / "supervised.json",
+        "models": results / "model_selection.json",
     }
     data = {k: json.loads(p.read_text(encoding="utf-8")) for k, p in sources.items() if p.exists()}
     manifest = json.loads((artifacts / experiment / split / "manifest.json").read_text(encoding="utf-8"))  # fmt: skip
@@ -129,9 +178,11 @@ def build(artifacts: Path, results: Path, experiment: str, split: str) -> dict[s
     shutil.copy(artifacts / experiment / split / "predictions.jsonl", results / f"predictions_{split}.jsonl")  # fmt: skip
     (results / f"manifest_{split}.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")  # fmt: skip
     tables = diagnosis_tables(data["benchmark"])
-    for k, f in (("conditions", conditions_table), ("detection", detection_table), ("retrieval", retrieval_table), ("resources", resources_table)):  # fmt: skip
+    for k, f in (("conditions", conditions_table), ("detection", detection_table), ("retrieval", retrieval_table), ("resources", resources_table), ("models", model_table), ("supervised", supervised_table)):  # fmt: skip
         if k in data:
             tables.append(f(data[k]))
+            if k == "detection":
+                tables.append(grouping_table(data[k]))
     seen: set[tuple[str, str]] = set()
     failures = []
     for e in data["benchmark"]["errors"]:
@@ -151,6 +202,10 @@ def build(artifacts: Path, results: Path, experiment: str, split: str) -> dict[s
     }  # fmt: skip
     (results / "summary.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
     (results / "tables.md").write_text(markdown(tables), encoding="utf-8")
+    (artifacts / experiment / split / "summary.md").write_text(markdown(tables), encoding="utf-8")
+    ranks = artifacts / "retrieval" / f"retrieval_ranks_{split}.jsonl"
+    if ranks.exists():
+        shutil.copy(ranks, results / ranks.name)
     return summary
 
 

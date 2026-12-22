@@ -1,0 +1,7 @@
+# Same settings as experiments.yaml: a repeat run to measure how stable the model output is.
+experiment_id: opspilot-benchmark-v1-repeat
+seed: 42
+cutoff_policy: first_alert_plus_120_seconds
+llm: {model: "qwen3.5:0.8b", context_tokens: 4096, timeout_seconds: 120, max_calls: 5}
+budgets: {max_tools: 12, max_rounds: 2, deadline_seconds: 180}
+variants: [A0, A1, A2, A3, A4, A5]

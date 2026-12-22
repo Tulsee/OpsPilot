@@ -7,10 +7,12 @@ A2 A1 + guidance.                                A5 the A4 trajectory after the 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import platform
 import shutil
+import statistics
 import subprocess
 import time
 from collections import defaultdict
@@ -20,6 +22,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pandas as pd
 import psutil
 import yaml
@@ -36,12 +39,15 @@ from opspilot.settings import Settings
 from opspilot.storage import models as m
 from opspilot.storage.db import session_scope
 from opspilot.timeutil import from_us
-from opspilot.verification.facts import _NUMBER, unverified_numbers
+from opspilot.verification.facts import _NUMBER, describe, unverified_numbers
 from opspilot.verification.policy import assess
 
 VARIANTS = ("A0", "A1", "A2", "A3", "A4", "A5")
 ALERT_VISIBLE = 135  # two persistent 60 s windows plus 15 s allowed lateness
 HEALTHY_OFFSET, HEALTHY_LENGTH = 360, 255
+
+
+LOW_MEMORY = 2_000_000_000
 
 
 class LlmSpec(BaseModel):
@@ -223,6 +229,19 @@ class Bench:
             "citations": len(cites), "citations_valid": sum(i in ledger for _, i in cites),
             "citations_supporting": len(supporting), "numbers": numbers, "numbers_wrong": wrong,
             "tool_calls": len(tools), "tools": [f"{t.tool}:{t.status}" for t in tools],
+            "trace": [
+                {"seq": t.seq, "tool": t.tool, "arguments": t.arguments, "status": t.status, "error": t.error,
+                 "elapsed_ms": t.elapsed_ms, "evidence_ids": t.evidence_ids}
+                for t in sorted(tools, key=lambda t: t.seq)
+            ],
+            "report": {
+                "claims": [
+                    {"cause": c["cause_id"], "component": c["affected_component"], "summary": c["reasoning_summary"],
+                     "evidence": c["supporting_evidence_ids"]} for c in claims
+                ],
+                "checks": sorted({rt.policy.next_checks[i] for c in claims for i in c.get("next_check_ids", []) if i in rt.policy.next_checks}),
+                "evidence": {e.evidence_id: describe(e) for e in evidence},
+            },
             "model_calls": row.llm_calls_used, "completed": True, "fallback": fallback,
             "warnings": state["warnings"],
         }  # fmt: skip
@@ -298,6 +317,9 @@ def summarise(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
             sum(bool(r["causes"]) for r in rows),
         ),
         "completion": _ratio(sum(r["completed"] for r in rows), len(rows)),
+        "tool_calls_valid": _ratio(
+            sum(t.endswith(":ok") for r in rows for t in r["tools"]), sum(len(r["tools"]) for r in rows)
+        ),
         "tool_calls_mean": round(sum(r["tool_calls"] for r in rows) / len(rows), 2),
         "model_calls_mean": round(sum(r["model_calls"] for r in rows) / len(rows), 2),
         "seconds_p50": round(percentile(secs, 50), 2), "seconds_p95": round(percentile(secs, 95), 2),
@@ -387,13 +409,54 @@ def run_experiments(
         if not todo:
             continue
         rows = bench.predict(run_id, todo)
+        reports: list[dict[str, Any]] = []
+        with (out / "tool_traces.jsonl").open("a", encoding="utf-8", newline="\n") as f:
+            for r in rows:
+                calls = r.pop("trace")
+                reports.append(
+                    {
+                        "run_id": run_id,
+                        "variant": r["variant"],
+                        "disposition": r["disposition"],
+                        **r.pop("report"),
+                    }
+                )
+                f.writelines(
+                    json.dumps({"run_id": run_id, "variant": r["variant"], **c}) + "\n"
+                    for c in calls
+                )
+        with (out / "reports.jsonl").open("a", encoding="utf-8", newline="\n") as f:
+            f.writelines(json.dumps(r) + "\n" for r in reports)
         with predictions.open("a", encoding="utf-8", newline="\n") as f:
             f.writelines(json.dumps(r) + "\n" for r in rows)
+        if psutil.virtual_memory().available < LOW_MEMORY:  # the model server caches prompts in RAM
+            with contextlib.suppress(httpx.HTTPError):
+                httpx.post("http://127.0.0.1:11434/api/generate", json={"model": exp.llm.model, "keep_alive": 0}, timeout=30)  # fmt: skip
         report(
             f"{n}/{len(runs)} {run_id} " + " ".join(f"{r['variant']}={r['seconds']}s" for r in rows)
         )
     score_file(out, data_root, exp)
     return 0
+
+
+def _share(text: str) -> float:
+    k, n = text.split("/")
+    return float(k) / float(n)
+
+
+def tool_requests(path: Path) -> dict[str, dict[str, int]]:
+    """Requests per method: how many returned an observation, and how many repeated an earlier one."""
+    seen: set[str] = set()
+    out: dict[str, dict[str, int]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        t = json.loads(line)
+        row = out.setdefault(t["variant"], {"requests": 0, "ok": 0, "repeated": 0})
+        same = json.dumps([t["run_id"], t["variant"], t["tool"], t["arguments"]], sort_keys=True)
+        row["requests"] += 1
+        row["ok"] += t["status"] == "ok"
+        row["repeated"] += same in seen
+        seen.add(same)
+    return out
 
 
 def score_file(out: Path, data_root: Path, exp: Experiment) -> dict[str, Any]:
@@ -418,6 +481,12 @@ def score_file(out: Path, data_root: Path, exp: Experiment) -> dict[str, Any]:
             hits = [next(r[k] for k in keys if r[k] is not None) for r in xs]
             table[sc][v] = f"{sum(hits):g}/{len(hits)}"
     metrics["per_scenario"] = {k: table[k] for k in sorted(table)}
+    metrics["macro"] = {
+        v: round(statistics.mean(_share(table[sc][v]) for sc in table if v in table[sc]), 4)
+        for v in metrics["variants"]
+    }
+    if (out / "tool_traces.jsonl").exists():
+        metrics["tool_requests"] = tool_requests(out / "tool_traces.jsonl")
     metrics["errors"] = [
         {"run_id": r["run_id"], "variant": r["variant"], "scenario": r["scenario"], "causes": r["causes"], "disposition": r["disposition"]}
         for r in scored if 0 in (r["top1"], r["abstained_correctly"], r["healthy_correct"])

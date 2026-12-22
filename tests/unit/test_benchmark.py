@@ -17,7 +17,7 @@ OK = {"causes": ["normal"], "expected_dispositions": ["no_anomaly_observed"], "s
 
 def pred(causes, disposition="supported_hypothesis", **kw):
     return {"run_id": "r", "variant": "A0", "causes": causes, "disposition": disposition, "citations": 4,
-            "citations_valid": 4, "citations_supporting": 3, "numbers": 2, "numbers_wrong": 1, "tool_calls": 7,
+            "citations_valid": 4, "citations_supporting": 3, "numbers": 2, "numbers_wrong": 1, "tool_calls": 7, "tools": ["get_log_summary:ok", "get_metric_summary:error"],
             "model_calls": 0, "seconds": 1.0, "completed": True, "fallback": False, "detected": True, "added_by_verifier": [], **kw}  # fmt: skip
 
 
@@ -50,6 +50,7 @@ def test_summary_keeps_denominators():
     assert s["top1"]["n"] == 2 and s["top1"]["k"] == 1 and s["top1"]["ci95"][0] < 0.5
     assert s["abstention_recall"] == {**s["abstention_recall"], "k": 1, "n": 1}
     assert s["citation_validity"]["n"] == 12
+    assert (s["tool_calls_valid"]["k"], s["tool_calls_valid"]["n"]) == (3, 6)
     added = score(pred(["db_pool_contention"], added_by_verifier=["db_pool_contention"]), SINGLE)
     assert summarise([added, *rows])["first_cause_from_rules"]["k"] == 1
 
@@ -116,7 +117,24 @@ def test_published_summary_is_built_only_from_result_files(tmp_path):
     (out / "manifest.json").write_text(json.dumps(manifest))
     s = build(tmp_path / "art", tmp_path / "res", "e", "dev")
     quality = s["tables"][0]
-    assert quality["rows"][0][1:] == ["1/1", "1/1", "0/1", "1/1", "1/2"]
+    assert quality["rows"][0][1:] == ["1/1", "1/1", "0/1", "1/1", "1/2", "0.67"]
     assert {f["run"] for f in s["failures"]} == {"S10 A0", "S10 A5"}
     assert "development" in s["title"] and s["limitations"]
     assert "| 1/1 |" in (tmp_path / "res" / "tables.md").read_text(encoding="utf-8")
+
+
+def test_repeated_tool_requests_are_counted_per_run_and_method(tmp_path):
+    import json
+
+    from evaluation.run import tool_requests
+
+    def call(run, args, status="ok"):
+        return json.dumps({"run_id": run, "variant": "A4", "tool": "t", "arguments": args, "status": status})  # fmt: skip
+
+    lines = [
+        call("r1", {"a": 1, "b": 2}),
+        call("r1", {"b": 2, "a": 1}),
+        call("r2", {"a": 1, "b": 2}, "error"),
+    ]
+    (tmp_path / "t.jsonl").write_text("\n".join(lines))
+    assert tool_requests(tmp_path / "t.jsonl") == {"A4": {"requests": 3, "ok": 2, "repeated": 1}}

@@ -1,7 +1,9 @@
 import pytest
 
 from evaluation.detection import AlertSpan, FaultSpan, event_metrics, window_counts
+from evaluation.grouping import pair_counts
 from evaluation.metrics import (
+    average_precision,
     ndcg_at_k,
     paired_bootstrap,
     percentile,
@@ -61,3 +63,20 @@ def test_alert_outside_any_fault_is_a_false_alert():
 def test_window_counts():
     truth, pred = [True, True, False, False], [True, False, True, False]
     assert window_counts(truth, pred) == (1, 1, 1)
+
+
+def test_average_precision_known_value_and_ties():
+    truth, scores = [True, False, True, False], [0.9, 0.8, 0.7, 0.1]
+    assert average_precision(truth, scores) == pytest.approx(0.5 * 1 + 0.5 * 2 / 3)
+    # equal scores cannot be ordered, so the result is the share of positives
+    assert average_precision(truth, [1.0] * 4) == pytest.approx(0.5)
+    with pytest.raises(ValueError, match="positive"):
+        average_precision([False], [1.0])
+
+
+def test_alert_pairs_count_wrong_merges_and_wrong_splits():
+    a, b = frozenset({0}), frozenset({1})
+    assert pair_counts([("I1", a), ("I1", a), ("I1", b)]) == (1, 2, 0)
+    assert pair_counts([("I1", a), ("I2", a)]) == (0, 0, 1)
+    # a false alert belongs with nothing, not even with another false alert
+    assert pair_counts([("I1", frozenset()), ("I1", frozenset())]) == (0, 1, 0)

@@ -102,10 +102,13 @@ def main(split: str, limit: int | None, data_root: Path = Path("data")) -> dict[
                 inv = bench.investigate(rt, inc, detected, "agentic")
                 started = time.perf_counter()
                 state = fixed_run(rt.steps, inv, guidance=c != "none", follow_up=False)
-                fresh.append(
-                    {"run_id": run_id, "variant": c, "detected": detected,
-                     **bench._record(rt, inv, state, False), "seconds": round(time.perf_counter() - started, 2)}
-                )  # fmt: skip
+                seconds = round(time.perf_counter() - started, 2)
+                record = bench._record(rt, inv, state, False)
+                del (
+                    record["trace"],
+                    record["report"],
+                )  # telemetry calls are identical in every condition
+                fresh.append({"run_id": run_id, "variant": c, "detected": detected, **record, "seconds": seconds})  # fmt: skip
             rt.steps.registry.index = pipeline
         rows += fresh
         with log.open("a", encoding="utf-8", newline="\n") as f:

@@ -1,0 +1,14 @@
+# Changelog
+
+## 1.0.0
+
+First complete release.
+
+- Three-service lab with eleven fault scenarios, simulated and live.
+- Validated and redacted ingestion of recorded runs, and live metrics from Prometheus.
+- Rule, median/MAD and Isolation Forest detectors; incidents with acknowledge, resolve, merge, split and confirmed cause.
+- Runbook search (lexical, dense, hybrid, reranked) with revisions and validity dates.
+- Read-only tools, checkpointed investigations with a local model or a fixed playbook, evidence gate, human review and
+  postmortem publishing.
+- Dashboard, command line, metrics, backup, restore, retention and deletion.
+- Held-out benchmark with raw predictions, ablations and a paper draft.

@@ -8,7 +8,7 @@ employer or production telemetry is used.
 | `raw/<run>/` | logs, spans, changes (JSONL) and metrics (Parquet) | no |
 | `truth/<run>.json` | ground truth, read by the evaluator only | no |
 | `manifests/<run>.json` | SHA-256 manifest the runtime verifies before ingestion | no |
-| `manifests/split.json` | frozen session-level train/dev/test split | no |
+| `manifests/split.json` | frozen session-level train/dev/test split | copy in `evaluation/results/split.json` |
 | `samples/` | small committed demo sessions | yes |
 
 Regenerate the benchmark dataset (deterministic for a given code version):

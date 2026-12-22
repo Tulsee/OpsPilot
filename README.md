@@ -118,10 +118,9 @@ cd frontend && npm test
 
 Shortcuts are in the [Makefile](Makefile). More documentation:
 [operations](docs/operations.md), [data dictionary](docs/data_dictionary.md), [model card](docs/model_card.md),
-[evaluation](docs/evaluation.md), [design decisions](docs/adr/), [demo script](docs/demo-script.md).
+[evaluation](docs/evaluation.md), [paper draft](docs/paper/manuscript.md), [design decisions](docs/adr/), [demo script](docs/demo-script.md).
 
 ## Roadmap and contributions
 
-Open work: a reviewed study with engineers, a check against a real Prometheus server, a larger model on suitable
-hardware, live logs and traces. Contributions are welcome. Please add a failing test first, keep tools read-only,
-and do not tune anything on the test runs.
+Open work: a reviewed study with engineers, incidents written by someone else, a larger model on suitable hardware,
+live logs and traces. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).

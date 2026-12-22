@@ -25,6 +25,28 @@ def prf(tp: int, fp: int, fn: int) -> tuple[float | None, float | None, float | 
     return precision, recall, 2 * precision * recall / (precision + recall)
 
 
+def curve(truth: Sequence[bool], scores: Sequence[float]) -> list[tuple[float, float]]:
+    """Precision-recall points, one per distinct threshold; ties enter together."""
+    order = sorted(zip(scores, truth, strict=True), key=lambda x: -x[0])
+    positives, tp, points = sum(truth), 0, []
+    for i, (score, hit) in enumerate(order, 1):
+        tp += hit
+        if i == len(order) or order[i][0] != score:
+            points.append((tp / positives, tp / i))
+    return points
+
+
+def average_precision(truth: Sequence[bool], scores: Sequence[float]) -> float:
+    """Area under the precision-recall curve as a step function, without interpolation."""
+    if not any(truth):
+        raise ValueError("average precision needs at least one positive window")
+    area = previous = 0.0
+    for recall, precision in curve(truth, scores):
+        area += (recall - previous) * precision
+        previous = recall
+    return area
+
+
 def recall_at_k(ranked: Sequence[str], relevant: Mapping[str, int], k: int) -> float:
     if not relevant:
         raise ValueError("query has no relevant items; report it separately")

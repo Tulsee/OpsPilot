@@ -15,7 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from evaluation.metrics import paired_bootstrap, prf, wilson
+from evaluation.grouping import evaluate_grouping
+from evaluation.metrics import average_precision, curve, paired_bootstrap, prf, wilson
 from evaluation.splits import load_split, validate_split
 from opspilot.catalog import load_catalog
 from opspilot.detection.config import load_detection_config
@@ -193,6 +194,21 @@ def _alerts(detector: Any, run: str, rows: Sequence[FeatureRow], cfg: Any) -> li
     return merged
 
 
+def window_score(name: str, row: FeatureRow, rules: Any, robust: Any, forest: Any) -> float:
+    """Continuous score behind each detector's yes/no answer. Higher is more abnormal."""
+    cfg = rules.cfg
+    if name == "D1_rules":  # distance to the nearest threshold
+        ratios = [
+            v / max(r.absolute, r.ratio * cfg.healthy_reference.get(row.service, {}).get(r.feature, 0.0))
+            for r in cfg.rules if (v := row.get(r.feature)) is not None
+        ]  # fmt: skip
+        return max(ratios, default=0.0)
+    if name == "D2_robust":
+        zs = [robust.z(row, s.feature, s.min_scale) for s in cfg.robust.features.values()]
+        return max((z for z in zs if z is not None), default=0.0)
+    return float(forest.score(row))
+
+
 def evaluate(split_name: str, data_root: Path, out: Path) -> dict[str, Any]:
     cfg = load_detection_config("configs/detection.yaml")
     robust, forest = train(data_root, Path("artifacts/models"))
@@ -217,6 +233,8 @@ def evaluate(split_name: str, data_root: Path, out: Path) -> dict[str, Any]:
         alerts: list[AlertSpan] = []
         hits = []
         scenario: dict[str, list[int]] = {}
+        scores: list[float] = []
+        ranked = name != "D4_rules_plus_forest"  # a union of two yes/no answers has no single score
         for r in runs:
             mine = _alerts(d, r, rows[r], cfg)
             alerts += mine
@@ -235,12 +253,17 @@ def evaluate(split_name: str, data_root: Path, out: Path) -> dict[str, Any]:
                 if any(0 < o < 30 for o in overlap):
                     continue  # excluded: ambiguous boundary window
                 truth_flags.append(any(o >= 30 for o in overlap))
+                if ranked:
+                    scores.append(window_score(name, w, rules, robust, forest))
                 pred.append(any(x.family == "application" for x in d.detect(w)))
         tp, fp, fn = window_counts(truth_flags, pred)
         p, rec, f1 = prf(tp, fp, fn)
         summary[name] = {
             **event_metrics(faults, alerts, healthy_hours),
             "window": {"tp": tp, "fp": fp, "fn": fn, "precision": p, "recall": rec, "f1": f1},
+            "pr_auc": round(average_precision(truth_flags, scores), 4) if ranked else None,
+            "positive_windows": [sum(truth_flags), len(truth_flags)],
+            "curve": curve(truth_flags, scores) if ranked else None,
             "per_scenario": {k: f"{v[0]}/{v[1]}" for k, v in sorted(scenario.items())},
         }
         per_run[name] = hits
@@ -252,6 +275,7 @@ def evaluate(split_name: str, data_root: Path, out: Path) -> dict[str, Any]:
         "runs": len(runs),
         "healthy_service_hours": round(healthy_hours, 2),
         "detectors": summary,
+        "grouping": evaluate_grouping(rows, {r: faults_of(truths[r]) for r in runs}, GRACE_S),
     }
     out.mkdir(parents=True, exist_ok=True)
     (out / f"detection_{split_name}.json").write_text(json.dumps(doc, indent=2), encoding="utf-8")
