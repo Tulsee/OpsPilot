@@ -293,6 +293,10 @@ def summarise(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
         "citation_validity": pooled("citations_valid", "citations"),
         "citation_support": pooled("citations_supporting", "citations"),
         "wrong_numbers": wrong, "fallback_rate": _ratio(sum(r["fallback"] for r in rows), len(rows)),
+        "first_cause_from_rules": _ratio(
+            sum(r["causes"][0] in r["added_by_verifier"] for r in rows if r["causes"]),
+            sum(bool(r["causes"]) for r in rows),
+        ),
         "completion": _ratio(sum(r["completed"] for r in rows), len(rows)),
         "tool_calls_mean": round(sum(r["tool_calls"] for r in rows) / len(rows), 2),
         "model_calls_mean": round(sum(r["model_calls"] for r in rows) / len(rows), 2),

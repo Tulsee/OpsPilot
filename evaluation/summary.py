@@ -51,8 +51,8 @@ def diagnosis_tables(m: dict[str, Any]) -> list[dict[str, Any]]:
         _table(
             "Evidence and cost",
             "Supporting citations point at an observation that the evidence policy accepts for that cause.",
-            ["Method", "Citations that exist", "Citations that support", "Wrong numbers", "Fallback used", "Tool calls", "Model calls", "Seconds p50 / p95"],
-            [[f"{k}", _r(s["citation_validity"]), _r(s["citation_support"]), _r(s["wrong_numbers"]), _r(s["fallback_rate"]) if k != "A0" else "not applicable",
+            ["Method", "Citations that exist", "Citations that support", "Wrong numbers", "First cause added by the rules, not the model", "Tool calls", "Model calls", "Seconds p50 / p95"],
+            [[f"{k}", _r(s["citation_validity"]), _r(s["citation_support"]), _r(s["wrong_numbers"]), _r(s["first_cause_from_rules"]) if k != "A0" else "all",
               f"{s['tool_calls_mean']:g}", f"{s['model_calls_mean']:g}", f"{s['seconds_p50']:g} / {s['seconds_p95']:g}"] for k, s in v.items()],
         ),
         _table(

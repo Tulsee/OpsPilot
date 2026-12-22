@@ -18,7 +18,7 @@ OK = {"causes": ["normal"], "expected_dispositions": ["no_anomaly_observed"], "s
 def pred(causes, disposition="supported_hypothesis", **kw):
     return {"run_id": "r", "variant": "A0", "causes": causes, "disposition": disposition, "citations": 4,
             "citations_valid": 4, "citations_supporting": 3, "numbers": 2, "numbers_wrong": 1, "tool_calls": 7,
-            "model_calls": 0, "seconds": 1.0, "completed": True, "fallback": False, "detected": True, **kw}  # fmt: skip
+            "model_calls": 0, "seconds": 1.0, "completed": True, "fallback": False, "detected": True, "added_by_verifier": [], **kw}  # fmt: skip
 
 
 def test_scoring_follows_the_written_definitions():
@@ -50,6 +50,8 @@ def test_summary_keeps_denominators():
     assert s["top1"]["n"] == 2 and s["top1"]["k"] == 1 and s["top1"]["ci95"][0] < 0.5
     assert s["abstention_recall"] == {**s["abstention_recall"], "k": 1, "n": 1}
     assert s["citation_validity"]["n"] == 12
+    added = score(pred(["db_pool_contention"], added_by_verifier=["db_pool_contention"]), SINGLE)
+    assert summarise([added, *rows])["first_cause_from_rules"]["k"] == 1
 
 
 def test_raw_output_disposition_rule():
