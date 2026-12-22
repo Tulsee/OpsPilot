@@ -58,7 +58,7 @@ def _edited(s: Session, report: m.Report, edits: Sequence[dict[str, Any]], actor
         by_cause[e.cause_id].update(
             reasoning_summary=redact(e.reasoning_summary)[:600],
             supporting_evidence_ids=e.supporting_evidence_ids[:12],
-            human_edited=True, edited_by=actor,
+            human_edited=True, model_text=False, edited_by=actor,
         )  # fmt: skip
     top = s.scalar(
         select(func.max(m.Report.revision)).where(

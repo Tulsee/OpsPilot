@@ -296,3 +296,16 @@ def test_edit_and_reject_validation(make):
     assert review("d", decision="edit", edits=edit).status_code == 202
     rt.worker.run_once()
     assert len(c.get(f"{V1}/investigations/{inv}/reports").json()["items"]) == 2
+
+
+def test_live_services_turn_stale_when_the_source_stops(make, catalog):
+    from types import SimpleNamespace
+
+    client, rt, s = make("S00")
+    assert client.get(f"{V1}/services").json()["items"][0]["health"] == "ok"
+    rt.live = SimpleNamespace(
+        run_id=s.run_id, stop=lambda: None, state=SimpleNamespace(available=False)
+    )
+    now = client.get(f"{V1}/services").json()
+    assert {i["health"] for i in now["items"]} == {"stale"}
+    assert now["items"][0]["headline"][0]["value"] is None

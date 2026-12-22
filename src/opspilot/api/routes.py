@@ -24,7 +24,7 @@ from opspilot.schemas.evidence import EvidenceRecord
 from opspilot.storage import models as m
 from opspilot.storage.db import session_scope
 from opspilot.telemetry.repository import SIGNALS, Signal, TelemetryScope
-from opspilot.timeutil import from_us, iso
+from opspilot.timeutil import from_us, iso, utcnow
 from opspilot.tools.ledger import EvidenceLedger
 from opspilot.verification.facts import describe
 
@@ -116,6 +116,8 @@ def list_services(rt: Rt, _: Actor, run_id: str | None = None) -> x.ServicesOut:
             )  # fmt: skip
             continue
         end = bounds[1]
+        if rt.live and run.run_id == rt.live.run_id:
+            end = max(end, utcnow())  # an unreachable source must not look healthy
         start = max(bounds[0], end - timedelta(seconds=60))
         scope = TelemetryScope(run_id=run.run_id, environment=run.environment, as_of=end)
         q = rt.repo.quality(scope, svc, start, end)

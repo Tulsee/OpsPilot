@@ -74,7 +74,8 @@ def render_markdown(
             f"{esc(h['description'])} Verdict: **{h['verdict']}**, evidence strength: {h['strength']}, "
             f"proposed by: {h['origin']}.",
             "",
-            esc(h["reasoning_summary"]),
+            ("Model explanation, not verified: " if h.get("model_text") else "")
+            + esc(h["reasoning_summary"]),
             "",
             f"- Supporting: {_cite(h['supporting_evidence_ids'])}",
             f"- Contradicting: {_cite(h['counterevidence_ids'])}",

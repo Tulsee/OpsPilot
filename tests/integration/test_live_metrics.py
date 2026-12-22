@@ -160,3 +160,25 @@ def test_url_must_be_plain_http(catalog):
     for url in ("file:///etc/passwd", "http://user:pw@host", "ftp://x"):
         with pytest.raises(ValueError):
             PrometheusClient(url, catalog)
+
+
+def _silence(fake, start, end):
+    for key, points in fake.series.items():
+        fake.series[key] = [p for p in points if not start.timestamp() < p[0] < end.timestamp()]
+
+
+def test_time_when_nothing_was_watching_is_not_a_telemetry_failure(setup, engine):
+    """Laptop asleep: neither OpsPilot nor Prometheus recorded anything."""
+    _, fake, _, monitor, a, b = setup("S00")
+    asleep, awake = a + timedelta(seconds=150), a + timedelta(seconds=480)
+    _silence(fake, asleep, awake)
+    drive(monitor, a, asleep - timedelta(seconds=90))
+    drive(monitor, awake + timedelta(seconds=30), b)
+    assert signals(engine) == set()
+
+
+def test_silence_while_watching_is_a_telemetry_failure(setup, engine):
+    _, fake, _, monitor, a, b = setup("S00")
+    _silence(fake, a + timedelta(seconds=150), a + timedelta(seconds=480))
+    drive(monitor, a, b)
+    assert {x[1] for x in signals(engine)} == {"telemetry_missing"}

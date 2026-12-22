@@ -22,6 +22,7 @@ export interface Finding {
   strength: string;
   origin: string;
   reasoning_summary: string;
+  model_text?: boolean;
   supporting_evidence_ids: string[];
   counterevidence_ids: string[];
   guidance_ids: string[];

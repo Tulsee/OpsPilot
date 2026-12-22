@@ -41,6 +41,7 @@ class VerifiedHypothesis(Hypothesis):
     strength: Literal["none", "weak", "moderate", "strong"]
     origin: Literal["playbook", "model", "verifier"]
     issues: list[str] = []
+    model_text: bool = False  # reasoning_summary is model prose, not rendered from facts
 
 
 class Verification(StrictModel):

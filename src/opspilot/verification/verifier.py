@@ -137,7 +137,8 @@ class Verifier:
         summary = h.reasoning_summary.strip()
         wrong = unverified_numbers(summary, facts)
         issues += [f"unverified_number:{x}" for x in wrong]
-        if wrong or not summary:
+        from_model = origin == "model" and bool(summary) and not wrong
+        if not from_model:
             summary = self._summary(support, usable)
         checks = [c for c in h.next_check_ids if c in self.policy.next_checks]
         issues += [
@@ -162,6 +163,7 @@ class Verifier:
             strength=a.strength if a else "none",  # type: ignore[arg-type]
             origin=origin,  # type: ignore[arg-type]
             issues=issues,
+            model_text=from_model,
         )
         return finding, n, valid
 

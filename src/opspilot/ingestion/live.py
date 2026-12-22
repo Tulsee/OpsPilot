@@ -70,7 +70,7 @@ class LiveMonitor:
             return self.state
         METRICS.source_up.set(1)
         inserted = self._store(raw, now)
-        self.state = PollState(True, inserted, self._detect(now))
+        self.state = PollState(True, inserted, self._detect(now, since))
         return self.state
 
     def _open_run(self, now: datetime) -> datetime | None:
@@ -151,7 +151,7 @@ class LiveMonitor:
             for service in self.catalog.ids
         ]  # fmt: skip
 
-    def _detect(self, now: datetime) -> int:
+    def _detect(self, now: datetime, polled: datetime | None) -> int:
         step = timedelta(seconds=self.cfg.window_seconds)
         with session_scope(self.engine) as s:
             run = s.get_one(m.IngestionRun, self.run_id)
@@ -167,8 +167,12 @@ class LiveMonitor:
         count = 0
         while start + step + timedelta(seconds=LATENESS_SECONDS) <= now:
             rows = self._window(start, start + step, now)
-            store_features(self.engine, rows)
-            self.detector.step(rows)
+            unwatched = polled is not None and start + step > polled and now - polled > step
+            if unwatched and not any(r.get("coverage") for r in rows):
+                pass  # nobody was recording (computer asleep, both programs stopped): unknown
+            else:
+                store_features(self.engine, rows)
+                self.detector.step(rows)
             start += step
             count += 1
             with session_scope(self.engine) as s:

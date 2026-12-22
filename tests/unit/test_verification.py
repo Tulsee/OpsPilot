@@ -205,3 +205,16 @@ def test_policy_file_is_validated(tmp_path, change):
     p.write_text(text.replace(*bad[change]), encoding="utf-8")
     with pytest.raises(ValueError):
         load_policy(p)
+
+
+def test_model_prose_is_marked_and_ledger_text_is_not():
+    evidence = [metric("E01", "db_pool_wait_p95", "abnormal"), logs("E02", "POOL_WAIT_TIMEOUT")]
+    prose = hyp(reasoning_summary="Someone changed the pool on purpose.")
+    [f] = [x for x in V.verify(SCOPE, [prose], evidence).findings if x.cause_id == prose.cause_id]
+    assert f.model_text is True
+    [g] = [
+        x
+        for x in V.verify(SCOPE, [hyp(reasoning_summary="")], evidence).findings
+        if x.cause_id == prose.cause_id
+    ]
+    assert g.model_text is False and "[E01]" in g.reasoning_summary

@@ -60,15 +60,19 @@ class Peak:
 
 
 def profile(model: str, folder: Path) -> dict[str, Any]:
-    """Expects a prepared demo database and index in `folder` (see docs/operations.md)."""
+    """Prepares a demo database in `folder` once, then measures a fresh server process."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     env = {
         **os.environ, "DATABASE_URL": f"sqlite:///{(folder / 'opspilot.db').as_posix()}",
         "CHECKPOINT_DB": str(folder / "checkpoints.db"), "INDEX_DIR": str(folder / "index"),
+        "DATA_ROOT": str(folder / "data"),
         "APP_PORT": str(port), "OLLAMA_MODEL": model,
     }  # fmt: skip
+    if not (folder / "opspilot.db").exists():
+        demo = [sys.executable, "-m", "opspilot.cli", "demo", "--no-investigate"]
+        subprocess.run(demo, env=env, check=True, stdout=subprocess.DEVNULL)  # noqa: S603
     ollama = httpx.Client(base_url="http://127.0.0.1:11434", timeout=30)
     ollama.post("/api/generate", json={"model": model, "keep_alive": 0})  # cold model start
     out: dict[str, Any] = {"hardware": hardware(), "model": model}
@@ -113,7 +117,7 @@ def profile(model: str, folder: Path) -> dict[str, Any]:
                 )  # fmt: skip
                 r.raise_for_status()
                 inv = r.json()["investigation_id"]
-                while (d := c.get(f"/api/v1/investigations/{inv}").json())["status"] in ("queued", "running"):  # fmt: skip
+                while (d := c.get(f"/api/v1/investigations/{inv}").json())["status"] in ("QUEUED", "RUNNING"):  # fmt: skip
                     time.sleep(0.2)
                 wall = time.perf_counter() - t
             out["investigations"].append(
@@ -134,7 +138,7 @@ def profile(model: str, folder: Path) -> dict[str, Any]:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="qwen3.5:0.8b")
-    ap.add_argument("--folder", type=Path, default=Path("var/demo"))
+    ap.add_argument("--folder", type=Path, default=Path("var/profile"))
     ap.add_argument("--out", type=Path, default=Path("evaluation/results/resources.json"))
     a = ap.parse_args()
     a.out.parent.mkdir(parents=True, exist_ok=True)

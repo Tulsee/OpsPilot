@@ -48,7 +48,7 @@ function FindingCard({ f, open }: { f: Finding; open: (id: string) => void }) {
     <article className={`finding ${f.verdict}`}>
       <h3>{cause(f.cause_id)} in {f.affected_component}</h3>
       <p><strong>{words(f.verdict)}</strong>, {f.strength === "none" ? "no supporting evidence" : `${f.strength} evidence`}. {by}.</p>
-      <p>{f.reasoning_summary}</p>
+      <p>{f.model_text && <strong>Model explanation, not verified: </strong>}{f.reasoning_summary}</p>
       <dl className="facts">
         <div><dt>Supports</dt><dd><Cite ids={f.supporting_evidence_ids} onOpen={open} /></dd></div>
         <div><dt>Contradicts</dt><dd><Cite ids={f.counterevidence_ids} onOpen={open} /></dd></div>
