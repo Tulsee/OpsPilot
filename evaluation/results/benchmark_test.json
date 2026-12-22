@@ -1,0 +1,2605 @@
+{
+ "runs": 44,
+ "missed_by_detector": [],
+ "variants": {
+  "A0": {
+   "top1": {
+    "k": 28,
+    "n": 28,
+    "value": 1.0,
+    "ci95": [
+     0.879,
+     1.0
+    ]
+   },
+   "top3": {
+    "k": 28,
+    "n": 28,
+    "value": 1.0,
+    "ci95": [
+     0.879,
+     1.0
+    ]
+   },
+   "coverage": {
+    "k": 32,
+    "n": 32,
+    "value": 1.0,
+    "ci95": [
+     0.893,
+     1.0
+    ]
+   },
+   "selective_accuracy": {
+    "k": 28,
+    "n": 28,
+    "value": 1.0,
+    "ci95": [
+     0.879,
+     1.0
+    ]
+   },
+   "multi_cause_set_recall": 1.0,
+   "abstention_recall": {
+    "k": 4,
+    "n": 4,
+    "value": 1.0,
+    "ci95": [
+     0.51,
+     1.0
+    ]
+   },
+   "false_confident": {
+    "k": 0,
+    "n": 12,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.243
+    ]
+   },
+   "healthy_correct": {
+    "k": 8,
+    "n": 8,
+    "value": 1.0,
+    "ci95": [
+     0.676,
+     1.0
+    ]
+   },
+   "citation_validity": {
+    "k": 116,
+    "n": 116,
+    "value": 1.0,
+    "ci95": [
+     0.968,
+     1.0
+    ]
+   },
+   "citation_support": {
+    "k": 116,
+    "n": 116,
+    "value": 1.0,
+    "ci95": [
+     0.968,
+     1.0
+    ]
+   },
+   "wrong_numbers": {
+    "k": 0,
+    "n": 156,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.024
+    ]
+   },
+   "fallback_rate": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "first_cause_from_rules": {
+    "k": 0,
+    "n": 32,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.107
+    ]
+   },
+   "completion": {
+    "k": 44,
+    "n": 44,
+    "value": 1.0,
+    "ci95": [
+     0.92,
+     1.0
+    ]
+   },
+   "tool_calls_mean": 9.0,
+   "model_calls_mean": 0.0,
+   "seconds_p50": 0.29,
+   "seconds_p95": 0.64
+  },
+  "A1": {
+   "top1": {
+    "k": 4,
+    "n": 28,
+    "value": 0.1429,
+    "ci95": [
+     0.057,
+     0.315
+    ]
+   },
+   "top3": {
+    "k": 14,
+    "n": 28,
+    "value": 0.5,
+    "ci95": [
+     0.326,
+     0.674
+    ]
+   },
+   "coverage": {
+    "k": 32,
+    "n": 32,
+    "value": 1.0,
+    "ci95": [
+     0.893,
+     1.0
+    ]
+   },
+   "selective_accuracy": {
+    "k": 4,
+    "n": 28,
+    "value": 0.1429,
+    "ci95": [
+     0.057,
+     0.315
+    ]
+   },
+   "multi_cause_set_recall": 1.0,
+   "abstention_recall": {
+    "k": 0,
+    "n": 4,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.49
+    ]
+   },
+   "false_confident": {
+    "k": 12,
+    "n": 12,
+    "value": 1.0,
+    "ci95": [
+     0.757,
+     1.0
+    ]
+   },
+   "healthy_correct": {
+    "k": 0,
+    "n": 8,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.324
+    ]
+   },
+   "citation_validity": {
+    "k": 180,
+    "n": 180,
+    "value": 1.0,
+    "ci95": [
+     0.979,
+     1.0
+    ]
+   },
+   "citation_support": {
+    "k": 22,
+    "n": 180,
+    "value": 0.1222,
+    "ci95": [
+     0.082,
+     0.178
+    ]
+   },
+   "wrong_numbers": {
+    "k": 0,
+    "n": 3,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.562
+    ]
+   },
+   "fallback_rate": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "first_cause_from_rules": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "completion": {
+    "k": 44,
+    "n": 44,
+    "value": 1.0,
+    "ci95": [
+     0.92,
+     1.0
+    ]
+   },
+   "tool_calls_mean": 4.0,
+   "model_calls_mean": 1.0,
+   "seconds_p50": 13.44,
+   "seconds_p95": 19.95
+  },
+  "A2": {
+   "top1": {
+    "k": 4,
+    "n": 28,
+    "value": 0.1429,
+    "ci95": [
+     0.057,
+     0.315
+    ]
+   },
+   "top3": {
+    "k": 16,
+    "n": 28,
+    "value": 0.5714,
+    "ci95": [
+     0.391,
+     0.735
+    ]
+   },
+   "coverage": {
+    "k": 32,
+    "n": 32,
+    "value": 1.0,
+    "ci95": [
+     0.893,
+     1.0
+    ]
+   },
+   "selective_accuracy": {
+    "k": 4,
+    "n": 28,
+    "value": 0.1429,
+    "ci95": [
+     0.057,
+     0.315
+    ]
+   },
+   "multi_cause_set_recall": 1.0,
+   "abstention_recall": {
+    "k": 0,
+    "n": 4,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.49
+    ]
+   },
+   "false_confident": {
+    "k": 12,
+    "n": 12,
+    "value": 1.0,
+    "ci95": [
+     0.757,
+     1.0
+    ]
+   },
+   "healthy_correct": {
+    "k": 0,
+    "n": 8,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.324
+    ]
+   },
+   "citation_validity": {
+    "k": 257,
+    "n": 257,
+    "value": 1.0,
+    "ci95": [
+     0.985,
+     1.0
+    ]
+   },
+   "citation_support": {
+    "k": 21,
+    "n": 257,
+    "value": 0.0817,
+    "ci95": [
+     0.054,
+     0.122
+    ]
+   },
+   "wrong_numbers": {
+    "k": 7,
+    "n": 34,
+    "value": 0.2059,
+    "ci95": [
+     0.103,
+     0.368
+    ]
+   },
+   "fallback_rate": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "first_cause_from_rules": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "completion": {
+    "k": 44,
+    "n": 44,
+    "value": 1.0,
+    "ci95": [
+     0.92,
+     1.0
+    ]
+   },
+   "tool_calls_mean": 5.0,
+   "model_calls_mean": 1.0,
+   "seconds_p50": 18.27,
+   "seconds_p95": 37.45
+  },
+  "A3": {
+   "top1": {
+    "k": 5,
+    "n": 28,
+    "value": 0.1786,
+    "ci95": [
+     0.079,
+     0.356
+    ]
+   },
+   "top3": {
+    "k": 15,
+    "n": 28,
+    "value": 0.5357,
+    "ci95": [
+     0.358,
+     0.705
+    ]
+   },
+   "coverage": {
+    "k": 32,
+    "n": 32,
+    "value": 1.0,
+    "ci95": [
+     0.893,
+     1.0
+    ]
+   },
+   "selective_accuracy": {
+    "k": 5,
+    "n": 28,
+    "value": 0.1786,
+    "ci95": [
+     0.079,
+     0.356
+    ]
+   },
+   "multi_cause_set_recall": 1.0,
+   "abstention_recall": {
+    "k": 0,
+    "n": 4,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.49
+    ]
+   },
+   "false_confident": {
+    "k": 12,
+    "n": 12,
+    "value": 1.0,
+    "ci95": [
+     0.757,
+     1.0
+    ]
+   },
+   "healthy_correct": {
+    "k": 0,
+    "n": 8,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.324
+    ]
+   },
+   "citation_validity": {
+    "k": 287,
+    "n": 287,
+    "value": 1.0,
+    "ci95": [
+     0.987,
+     1.0
+    ]
+   },
+   "citation_support": {
+    "k": 23,
+    "n": 287,
+    "value": 0.0801,
+    "ci95": [
+     0.054,
+     0.117
+    ]
+   },
+   "wrong_numbers": {
+    "k": 0,
+    "n": 56,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.064
+    ]
+   },
+   "fallback_rate": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "first_cause_from_rules": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "completion": {
+    "k": 44,
+    "n": 44,
+    "value": 1.0,
+    "ci95": [
+     0.92,
+     1.0
+    ]
+   },
+   "tool_calls_mean": 9.0,
+   "model_calls_mean": 1.02,
+   "seconds_p50": 20.2,
+   "seconds_p95": 42.23
+  },
+  "A4": {
+   "top1": {
+    "k": 4,
+    "n": 28,
+    "value": 0.1429,
+    "ci95": [
+     0.057,
+     0.315
+    ]
+   },
+   "top3": {
+    "k": 16,
+    "n": 28,
+    "value": 0.5714,
+    "ci95": [
+     0.391,
+     0.735
+    ]
+   },
+   "coverage": {
+    "k": 32,
+    "n": 32,
+    "value": 1.0,
+    "ci95": [
+     0.893,
+     1.0
+    ]
+   },
+   "selective_accuracy": {
+    "k": 4,
+    "n": 28,
+    "value": 0.1429,
+    "ci95": [
+     0.057,
+     0.315
+    ]
+   },
+   "multi_cause_set_recall": 1.0,
+   "abstention_recall": {
+    "k": 0,
+    "n": 4,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.49
+    ]
+   },
+   "false_confident": {
+    "k": 12,
+    "n": 12,
+    "value": 1.0,
+    "ci95": [
+     0.757,
+     1.0
+    ]
+   },
+   "healthy_correct": {
+    "k": 0,
+    "n": 8,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.324
+    ]
+   },
+   "citation_validity": {
+    "k": 287,
+    "n": 288,
+    "value": 0.9965,
+    "ci95": [
+     0.981,
+     0.999
+    ]
+   },
+   "citation_support": {
+    "k": 31,
+    "n": 288,
+    "value": 0.1076,
+    "ci95": [
+     0.077,
+     0.149
+    ]
+   },
+   "wrong_numbers": {
+    "k": 7,
+    "n": 23,
+    "value": 0.3043,
+    "ci95": [
+     0.156,
+     0.509
+    ]
+   },
+   "fallback_rate": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "first_cause_from_rules": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "completion": {
+    "k": 44,
+    "n": 44,
+    "value": 1.0,
+    "ci95": [
+     0.92,
+     1.0
+    ]
+   },
+   "tool_calls_mean": 7.91,
+   "model_calls_mean": 2.34,
+   "seconds_p50": 34.5,
+   "seconds_p95": 89.08
+  },
+  "A5": {
+   "top1": {
+    "k": 28,
+    "n": 28,
+    "value": 1.0,
+    "ci95": [
+     0.879,
+     1.0
+    ]
+   },
+   "top3": {
+    "k": 28,
+    "n": 28,
+    "value": 1.0,
+    "ci95": [
+     0.879,
+     1.0
+    ]
+   },
+   "coverage": {
+    "k": 32,
+    "n": 32,
+    "value": 1.0,
+    "ci95": [
+     0.893,
+     1.0
+    ]
+   },
+   "selective_accuracy": {
+    "k": 28,
+    "n": 28,
+    "value": 1.0,
+    "ci95": [
+     0.879,
+     1.0
+    ]
+   },
+   "multi_cause_set_recall": 1.0,
+   "abstention_recall": {
+    "k": 4,
+    "n": 4,
+    "value": 1.0,
+    "ci95": [
+     0.51,
+     1.0
+    ]
+   },
+   "false_confident": {
+    "k": 0,
+    "n": 12,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.243
+    ]
+   },
+   "healthy_correct": {
+    "k": 8,
+    "n": 8,
+    "value": 1.0,
+    "ci95": [
+     0.676,
+     1.0
+    ]
+   },
+   "citation_validity": {
+    "k": 107,
+    "n": 107,
+    "value": 1.0,
+    "ci95": [
+     0.965,
+     1.0
+    ]
+   },
+   "citation_support": {
+    "k": 107,
+    "n": 107,
+    "value": 1.0,
+    "ci95": [
+     0.965,
+     1.0
+    ]
+   },
+   "wrong_numbers": {
+    "k": 0,
+    "n": 141,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.027
+    ]
+   },
+   "fallback_rate": {
+    "k": 0,
+    "n": 44,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.08
+    ]
+   },
+   "first_cause_from_rules": {
+    "k": 11,
+    "n": 32,
+    "value": 0.3438,
+    "ci95": [
+     0.204,
+     0.517
+    ]
+   },
+   "completion": {
+    "k": 44,
+    "n": 44,
+    "value": 1.0,
+    "ci95": [
+     0.92,
+     1.0
+    ]
+   },
+   "tool_calls_mean": 7.91,
+   "model_calls_mean": 2.34,
+   "seconds_p50": 34.5,
+   "seconds_p95": 89.08
+  }
+ },
+ "comparisons": [
+  {
+   "a": "A5",
+   "b": "A0",
+   "metric": "top1",
+   "n": 28,
+   "difference": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "A5",
+   "b": "A0",
+   "metric": "top3",
+   "n": 28,
+   "difference": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "A5",
+   "b": "A0",
+   "metric": "false_confident",
+   "n": 12,
+   "difference": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "A5",
+   "b": "A4",
+   "metric": "top1",
+   "n": 28,
+   "difference": 0.857,
+   "ci95": [
+    0.714,
+    0.964
+   ]
+  },
+  {
+   "a": "A5",
+   "b": "A4",
+   "metric": "top3",
+   "n": 28,
+   "difference": 0.429,
+   "ci95": [
+    0.25,
+    0.607
+   ]
+  },
+  {
+   "a": "A5",
+   "b": "A4",
+   "metric": "false_confident",
+   "n": 12,
+   "difference": -1.0,
+   "ci95": [
+    -1.0,
+    -1.0
+   ]
+  },
+  {
+   "a": "A2",
+   "b": "A1",
+   "metric": "top1",
+   "n": 28,
+   "difference": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "A2",
+   "b": "A1",
+   "metric": "top3",
+   "n": 28,
+   "difference": 0.071,
+   "ci95": [
+    -0.071,
+    0.214
+   ]
+  },
+  {
+   "a": "A2",
+   "b": "A1",
+   "metric": "false_confident",
+   "n": 12,
+   "difference": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "A3",
+   "b": "A2",
+   "metric": "top1",
+   "n": 28,
+   "difference": 0.036,
+   "ci95": [
+    0.0,
+    0.107
+   ]
+  },
+  {
+   "a": "A3",
+   "b": "A2",
+   "metric": "top3",
+   "n": 28,
+   "difference": -0.036,
+   "ci95": [
+    -0.214,
+    0.143
+   ]
+  },
+  {
+   "a": "A3",
+   "b": "A2",
+   "metric": "false_confident",
+   "n": 12,
+   "difference": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "A4",
+   "b": "A3",
+   "metric": "top1",
+   "n": 28,
+   "difference": -0.036,
+   "ci95": [
+    -0.107,
+    0.0
+   ]
+  },
+  {
+   "a": "A4",
+   "b": "A3",
+   "metric": "top3",
+   "n": 28,
+   "difference": 0.036,
+   "ci95": [
+    -0.107,
+    0.179
+   ]
+  },
+  {
+   "a": "A4",
+   "b": "A3",
+   "metric": "false_confident",
+   "n": 12,
+   "difference": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "per_scenario": {
+  "S00": {
+   "A0": "4/4",
+   "A1": "0/4",
+   "A2": "0/4",
+   "A3": "0/4",
+   "A4": "0/4",
+   "A5": "4/4"
+  },
+  "S01": {
+   "A0": "4/4",
+   "A1": "4/4",
+   "A2": "4/4",
+   "A3": "4/4",
+   "A4": "4/4",
+   "A5": "4/4"
+  },
+  "S02": {
+   "A0": "4/4",
+   "A1": "0/4",
+   "A2": "0/4",
+   "A3": "1/4",
+   "A4": "0/4",
+   "A5": "4/4"
+  },
+  "S03": {
+   "A0": "4/4",
+   "A1": "0/4",
+   "A2": "0/4",
+   "A3": "0/4",
+   "A4": "0/4",
+   "A5": "4/4"
+  },
+  "S04": {
+   "A0": "4/4",
+   "A1": "0/4",
+   "A2": "0/4",
+   "A3": "0/4",
+   "A4": "0/4",
+   "A5": "4/4"
+  },
+  "S05": {
+   "A0": "4/4",
+   "A1": "0/4",
+   "A2": "0/4",
+   "A3": "0/4",
+   "A4": "0/4",
+   "A5": "4/4"
+  },
+  "S06": {
+   "A0": "4/4",
+   "A1": "0/4",
+   "A2": "0/4",
+   "A3": "0/4",
+   "A4": "0/4",
+   "A5": "4/4"
+  },
+  "S07": {
+   "A0": "4/4",
+   "A1": "0/4",
+   "A2": "0/4",
+   "A3": "0/4",
+   "A4": "0/4",
+   "A5": "4/4"
+  },
+  "S08": {
+   "A0": "4/4",
+   "A1": "0/4",
+   "A2": "0/4",
+   "A3": "0/4",
+   "A4": "0/4",
+   "A5": "4/4"
+  },
+  "S09": {
+   "A0": "4/4",
+   "A1": "4/4",
+   "A2": "4/4",
+   "A3": "4/4",
+   "A4": "4/4",
+   "A5": "4/4"
+  },
+  "S10": {
+   "A0": "4/4",
+   "A1": "0/4",
+   "A2": "0/4",
+   "A3": "0/4",
+   "A4": "0/4",
+   "A5": "4/4"
+  }
+ },
+ "errors": [
+  {
+   "run_id": "run-1b037e1702",
+   "variant": "A1",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1b037e1702",
+   "variant": "A2",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1b037e1702",
+   "variant": "A3",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1b037e1702",
+   "variant": "A4",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-19745aab75",
+   "variant": "A1",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-19745aab75",
+   "variant": "A2",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-19745aab75",
+   "variant": "A3",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-19745aab75",
+   "variant": "A4",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1846a40fb2",
+   "variant": "A1",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1846a40fb2",
+   "variant": "A2",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1846a40fb2",
+   "variant": "A3",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1846a40fb2",
+   "variant": "A4",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-00f6d22020",
+   "variant": "A1",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-00f6d22020",
+   "variant": "A2",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "db_pool_contention"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-00f6d22020",
+   "variant": "A3",
+   "scenario": "S04",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-00f6d22020",
+   "variant": "A4",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "db_pool_contention"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-0047310f93",
+   "variant": "A1",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-0047310f93",
+   "variant": "A2",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-0047310f93",
+   "variant": "A3",
+   "scenario": "S05",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-0047310f93",
+   "variant": "A4",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1453659822",
+   "variant": "A1",
+   "scenario": "S06",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1453659822",
+   "variant": "A2",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1453659822",
+   "variant": "A3",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-1453659822",
+   "variant": "A4",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-02222bc7ec",
+   "variant": "A1",
+   "scenario": "S07",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-02222bc7ec",
+   "variant": "A2",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-02222bc7ec",
+   "variant": "A3",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-02222bc7ec",
+   "variant": "A4",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-42d121004c",
+   "variant": "A1",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-42d121004c",
+   "variant": "A2",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "traffic_queueing",
+    "db_pool_contention"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-42d121004c",
+   "variant": "A3",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-42d121004c",
+   "variant": "A4",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-019f6f5df7",
+   "variant": "A1",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-019f6f5df7",
+   "variant": "A2",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-019f6f5df7",
+   "variant": "A3",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-019f6f5df7",
+   "variant": "A4",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-75be1838bc",
+   "variant": "A1",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-75be1838bc",
+   "variant": "A2",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-75be1838bc",
+   "variant": "A3",
+   "scenario": "S00",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-75be1838bc",
+   "variant": "A4",
+   "scenario": "S00",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-64037803a1",
+   "variant": "A1",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-64037803a1",
+   "variant": "A2",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-64037803a1",
+   "variant": "A3",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-64037803a1",
+   "variant": "A4",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-884baf8387",
+   "variant": "A1",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-884baf8387",
+   "variant": "A2",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-884baf8387",
+   "variant": "A3",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-884baf8387",
+   "variant": "A4",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-a0934d576f",
+   "variant": "A1",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-a0934d576f",
+   "variant": "A2",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-a0934d576f",
+   "variant": "A3",
+   "scenario": "S04",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-a0934d576f",
+   "variant": "A4",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "db_pool_contention"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-059f45144a",
+   "variant": "A1",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-059f45144a",
+   "variant": "A2",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-059f45144a",
+   "variant": "A3",
+   "scenario": "S05",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-059f45144a",
+   "variant": "A4",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-6801bf6b5c",
+   "variant": "A1",
+   "scenario": "S06",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-6801bf6b5c",
+   "variant": "A2",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-6801bf6b5c",
+   "variant": "A3",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "db_query_latency",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-6801bf6b5c",
+   "variant": "A4",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-782ca4c6f1",
+   "variant": "A1",
+   "scenario": "S07",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-782ca4c6f1",
+   "variant": "A2",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-782ca4c6f1",
+   "variant": "A3",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-782ca4c6f1",
+   "variant": "A4",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-5e22f98ea5",
+   "variant": "A1",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-5e22f98ea5",
+   "variant": "A2",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-5e22f98ea5",
+   "variant": "A3",
+   "scenario": "S08",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-5e22f98ea5",
+   "variant": "A4",
+   "scenario": "S08",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression",
+    "payment_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-2f1f53a8b1",
+   "variant": "A1",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-2f1f53a8b1",
+   "variant": "A2",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-2f1f53a8b1",
+   "variant": "A3",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-2f1f53a8b1",
+   "variant": "A4",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-d7aa364b91",
+   "variant": "A1",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-d7aa364b91",
+   "variant": "A2",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-d7aa364b91",
+   "variant": "A3",
+   "scenario": "S00",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-d7aa364b91",
+   "variant": "A4",
+   "scenario": "S00",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-c40cb35737",
+   "variant": "A1",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-c40cb35737",
+   "variant": "A2",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-c40cb35737",
+   "variant": "A4",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-8b8de55ba4",
+   "variant": "A1",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-8b8de55ba4",
+   "variant": "A2",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-8b8de55ba4",
+   "variant": "A3",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-8b8de55ba4",
+   "variant": "A4",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ae790c1bf9",
+   "variant": "A1",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ae790c1bf9",
+   "variant": "A2",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "db_pool_contention"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ae790c1bf9",
+   "variant": "A3",
+   "scenario": "S04",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ae790c1bf9",
+   "variant": "A4",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "db_pool_contention"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-08ead32a41",
+   "variant": "A1",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-08ead32a41",
+   "variant": "A2",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-08ead32a41",
+   "variant": "A3",
+   "scenario": "S05",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-08ead32a41",
+   "variant": "A4",
+   "scenario": "S05",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-972df96981",
+   "variant": "A1",
+   "scenario": "S06",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-972df96981",
+   "variant": "A2",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-972df96981",
+   "variant": "A3",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-972df96981",
+   "variant": "A4",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-8252c2d29e",
+   "variant": "A1",
+   "scenario": "S07",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-8252c2d29e",
+   "variant": "A2",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-8252c2d29e",
+   "variant": "A3",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-8252c2d29e",
+   "variant": "A4",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-c0e54edcf2",
+   "variant": "A1",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-c0e54edcf2",
+   "variant": "A2",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-c0e54edcf2",
+   "variant": "A3",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-c0e54edcf2",
+   "variant": "A4",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-44599201a9",
+   "variant": "A1",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-44599201a9",
+   "variant": "A2",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-44599201a9",
+   "variant": "A3",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-44599201a9",
+   "variant": "A4",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-f3f8c0578c",
+   "variant": "A1",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-f3f8c0578c",
+   "variant": "A2",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-f3f8c0578c",
+   "variant": "A3",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-f3f8c0578c",
+   "variant": "A4",
+   "scenario": "S00",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ce388705d7",
+   "variant": "A1",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ce388705d7",
+   "variant": "A2",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ce388705d7",
+   "variant": "A3",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ce388705d7",
+   "variant": "A4",
+   "scenario": "S02",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-be687a6996",
+   "variant": "A1",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-be687a6996",
+   "variant": "A2",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-be687a6996",
+   "variant": "A3",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-be687a6996",
+   "variant": "A4",
+   "scenario": "S03",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-bc6d76899e",
+   "variant": "A1",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-bc6d76899e",
+   "variant": "A2",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "db_pool_contention"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-bc6d76899e",
+   "variant": "A3",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "db_pool_contention"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-bc6d76899e",
+   "variant": "A4",
+   "scenario": "S04",
+   "causes": [
+    "payment_latency",
+    "db_query_latency",
+    "db_pool_contention"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-85d1484f1c",
+   "variant": "A1",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-85d1484f1c",
+   "variant": "A2",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-85d1484f1c",
+   "variant": "A3",
+   "scenario": "S05",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-85d1484f1c",
+   "variant": "A4",
+   "scenario": "S05",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-bd06db4f0a",
+   "variant": "A1",
+   "scenario": "S06",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-bd06db4f0a",
+   "variant": "A2",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-bd06db4f0a",
+   "variant": "A3",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-bd06db4f0a",
+   "variant": "A4",
+   "scenario": "S06",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-9c7bcaa2c6",
+   "variant": "A1",
+   "scenario": "S07",
+   "causes": [
+    "payment_errors",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-9c7bcaa2c6",
+   "variant": "A2",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-9c7bcaa2c6",
+   "variant": "A3",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "telemetry_missing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-9c7bcaa2c6",
+   "variant": "A4",
+   "scenario": "S07",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-cb4a199b0c",
+   "variant": "A1",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-cb4a199b0c",
+   "variant": "A2",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-cb4a199b0c",
+   "variant": "A3",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-cb4a199b0c",
+   "variant": "A4",
+   "scenario": "S08",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ba20ca54dc",
+   "variant": "A1",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ba20ca54dc",
+   "variant": "A2",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "db_query_latency"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ba20ca54dc",
+   "variant": "A3",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression",
+    "traffic_queueing"
+   ],
+   "disposition": "supported_hypothesis"
+  },
+  {
+   "run_id": "run-ba20ca54dc",
+   "variant": "A4",
+   "scenario": "S10",
+   "causes": [
+    "payment_latency",
+    "db_pool_contention",
+    "application_regression"
+   ],
+   "disposition": "supported_hypothesis"
+  }
+ ]
+}
