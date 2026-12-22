@@ -3,7 +3,7 @@
  "info": {
   "title": "OpsPilot",
   "description": "Read-only incident investigation. No endpoint can change an operated system.",
-  "version": "0.1.0"
+  "version": "1.0.0"
  },
  "paths": {
   "/health/live": {

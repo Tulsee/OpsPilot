@@ -110,7 +110,7 @@ def create_app(
         rt.close()
 
     app = FastAPI(
-        title="OpsPilot", version="0.1.0", lifespan=lifespan,
+        title="OpsPilot", version="1.0.0", lifespan=lifespan,
         description="Read-only incident investigation. No endpoint can change an operated system.",
     )  # fmt: skip
     app.state.settings = st

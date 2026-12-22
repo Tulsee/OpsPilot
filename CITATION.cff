@@ -4,5 +4,5 @@ title: "OpsPilot: local-first, evidence-grounded incident investigation"
 type: software
 authors:
   - name: OpsPilot contributors
-version: 0.1.0
+version: 1.0.0
 license: MIT
