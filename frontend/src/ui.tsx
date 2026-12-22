@@ -8,7 +8,7 @@ export function useApi<T>(path: string | null, refetchInterval: number | false =
 }
 
 const TONES: Record<string, [string, string]> = {
-  OPEN: ["alarm", "▲"], REOPENED: ["alarm", "▲"], ACKNOWLEDGED: ["watch", "◆"], RESOLVED: ["good", "✓"],
+  OPEN: ["alarm", "▲"], REOPENED: ["alarm", "▲"], ACKNOWLEDGED: ["watch", "◆"], RESOLVED: ["good", "✓"], MERGED: ["quiet", "–"],
   high: ["alarm", "▲"], critical: ["alarm", "▲"], medium: ["watch", "◆"], low: ["quiet", "•"],
   QUEUED: ["quiet", "…"], RUNNING: ["info", "▶"], AWAITING_REVIEW: ["watch", "◆"], COMPLETED: ["good", "✓"],
   FAILED: ["alarm", "✕"], CANCELLED: ["quiet", "–"], approved: ["good", "✓"], rejected: ["alarm", "✕"],

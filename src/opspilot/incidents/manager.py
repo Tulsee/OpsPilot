@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import hashlib
+import threading
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from opspilot.catalog import Catalog
 from opspilot.detection.config import DetectionConfig
 from opspilot.detection.rules import Finding
+from opspilot.ingestion.sanitize import redact
+from opspilot.observability import METRICS
 from opspilot.storage import models as m
 from opspilot.storage.db import audit, now_us, session_scope
 from opspilot.timeutil import to_us
@@ -30,6 +33,10 @@ SYMPTOM = {
 _SEVERITY = {"low": 0, "medium": 1, "high": 2}
 
 
+# numbers are assigned as max + 1, so creation is serialised between API and monitoring threads
+_CREATE = threading.Lock()
+
+
 class ConflictError(RuntimeError):
     """The record changed since the caller read it."""
 
@@ -45,7 +52,7 @@ class IncidentManager:
         row = f.row
         fingerprint = _digest(environment, row.service, f.signal, f.detector_version, row.run_id)
         alert_id = "al-" + _digest(fingerprint, str(to_us(episode_start)))[:20]
-        with session_scope(self.engine) as s:
+        with _CREATE, session_scope(self.engine) as s:
             alert = s.get(m.Alert, alert_id)
             if alert is None:
                 alert = m.Alert(
@@ -57,6 +64,7 @@ class IncidentManager:
                 )  # fmt: skip
                 s.add(alert)
                 s.flush()
+                METRICS.alerts.labels(f.signal, f.severity).inc()
                 incident = self._incident_for(s, environment, f, alert)
                 s.add(m.IncidentAlert(incident_id=incident.incident_id, alert_id=alert_id))
                 s.flush()
@@ -189,7 +197,7 @@ class IncidentManager:
         if not services or set(services) - set(self.catalog.ids):
             raise ValueError("unknown service")
         a, b = to_us(start), to_us(end)
-        with session_scope(self.engine) as s:
+        with _CREATE, session_scope(self.engine) as s:
             run = s.get(m.IngestionRun, run_id)
             if run is None or run.environment != environment:
                 raise ValueError("unknown run")
@@ -214,6 +222,86 @@ class IncidentManager:
             inc.status = "RESOLVED"
             _event(s, inc, actor, "resolved", note=note)
             audit(s, actor, incident_id, "incident.resolve")
+
+    def split(self, incident_id: str, actor: str, version: int, alert_ids: Sequence[str]) -> str:
+        """Move some alerts into a new incident. The detector keeps following each alert."""
+        with _CREATE, session_scope(self.engine) as s:
+            inc = self._locked(s, incident_id, version, set(ACTIVE) | {"RESOLVED"})
+            alerts = _alerts(s, incident_id)
+            chosen = [a for a in alerts if a.alert_id in set(alert_ids)]
+            if len(chosen) != len(set(alert_ids)) or not 0 < len(chosen) < len(alerts):
+                raise ValueError("choose at least one, but not all, of this incident's alerts")
+            first = min(chosen, key=lambda a: (a.start_us, a.service))
+            title = f"{first.service}: {SYMPTOM.get(first.signal, first.signal)}"
+            new = self._new(
+                s, inc.environment, inc.run_id, title, [first.service], first.start_us,
+                first.end_us, first.severity, "detector",
+            )  # fmt: skip
+            new.status, new.recovered_us = inc.status, inc.recovered_us
+            s.execute(
+                update(m.IncidentAlert)
+                .where(m.IncidentAlert.alert_id.in_([a.alert_id for a in chosen]))
+                .values(incident_id=new.incident_id)
+            )
+            for x in (inc, new):
+                mine = _alerts(s, x.incident_id)
+                x.services = []
+                x.start_us, x.last_seen_us = mine[0].start_us, mine[0].end_us
+                self._refresh(s, x)
+            _event(s, new, actor, "opened", split_from=incident_id)
+            _event(s, inc, actor, "split", into=new.incident_id, alerts=len(chosen))
+            audit(s, actor, incident_id, "incident.split", into=new.incident_id)
+            return new.incident_id
+
+    def merge(
+        self, incident_id: str, actor: str, version: int, other_id: str, other_version: int
+    ) -> None:
+        """Absorb another incident of the same recording. Its own history stays readable."""
+        if incident_id == other_id:
+            raise ValueError("choose a different incident")
+        with session_scope(self.engine) as s:
+            allowed = set(ACTIVE) | {"RESOLVED"}
+            inc = self._locked(s, incident_id, version, allowed)
+            other = self._locked(s, other_id, other_version, allowed)
+            if (inc.environment, inc.run_id) != (other.environment, other.run_id):
+                raise ValueError("only incidents of the same recording can be merged")
+            running = select(func.count()).select_from(m.Investigation).where(
+                m.Investigation.incident_id == other_id,
+                m.Investigation.status.in_(("QUEUED", "RUNNING")),
+            )  # fmt: skip
+            if s.scalar(running):
+                raise ConflictError("the other incident is being investigated")
+            moved = [a.alert_id for a in _alerts(s, other_id)]
+            s.execute(delete(m.IncidentAlert).where(m.IncidentAlert.incident_id == other_id))
+            s.add_all(m.IncidentAlert(incident_id=incident_id, alert_id=i) for i in moved)
+            s.flush()
+            inc.services = sorted(
+                {*inc.services, *other.services}, key=self.catalog.downstream_depth
+            )
+            inc.start_us = min(inc.start_us, other.start_us)
+            inc.last_seen_us = max(inc.last_seen_us, other.last_seen_us)
+            inc.severity = max(inc.severity, other.severity, key=_SEVERITY.__getitem__)
+            inc.impact = self._impact(s, inc)
+            if other.status in ACTIVE and inc.status == "RESOLVED":
+                inc.status, inc.recovered_us = "REOPENED", None
+            other.status = "MERGED"
+            _event(s, inc, actor, "merged", absorbed=other_id, alerts=len(moved))
+            _event(s, other, actor, "merged", into=incident_id)
+            audit(s, actor, incident_id, "incident.merge", absorbed=other_id)
+
+    def confirm_cause(
+        self, incident_id: str, actor: str, version: int, cause_id: str, service: str, basis: str
+    ) -> None:
+        """Record what an engineer established independently. Reports are never rewritten."""
+        if service not in self.catalog.ids or not basis.strip():
+            raise ValueError("a known service and the basis of the confirmation are required")
+        with session_scope(self.engine) as s:
+            inc = self._locked(s, incident_id, version, set(ACTIVE) | {"RESOLVED"})
+            _event(
+                s, inc, actor, "cause_confirmed", cause_id=cause_id, service=service,
+                basis=redact(basis)[:2000],
+            )  # fmt: skip
+            audit(s, actor, incident_id, "incident.confirm_cause", cause_id=cause_id)
 
     @staticmethod
     def _locked(s: Session, incident_id: str, version: int, allowed: set[str]) -> m.Incident:

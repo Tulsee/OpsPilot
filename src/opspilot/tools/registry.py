@@ -87,8 +87,10 @@ class ToolRegistry:
         with session_scope(self.engine) as s:
             done = s.get(m.ToolCall, (scope.investigation_id, key))
         if done is not None:
+            METRICS.cache_hits.inc()
             return ToolResult(tool, done.status, list(done.evidence_ids), done.error, cached=True)
         if self.calls_used(scope) >= self.max_calls:
+            METRICS.budget_exhausted.labels("tools").inc()
             raise BudgetExceeded("tool call budget exhausted")
         started = time.perf_counter()
         drafts: list[EvidenceDraft] = []

@@ -93,10 +93,10 @@ def parse_document(raw: str, name: str, kind: str = "runbook") -> KnowledgeDocum
     return KnowledgeDocument(meta, title, kind, sections, checksum)
 
 
-def load_corpus(root: str | Path) -> list[KnowledgeDocument]:
+def load_corpus(*roots: str | Path) -> list[KnowledgeDocument]:
     kinds = {"runbooks": "runbook", "architecture": "architecture", "postmortems": "postmortem"}
     docs, seen = [], set()
-    for path in sorted(Path(root).rglob("*.md")):
+    for path in [p for r in roots for p in sorted(Path(r).rglob("*.md"))]:
         doc = parse_document(
             path.read_text(encoding="utf-8"), path.name, kinds.get(path.parent.name, "runbook")
         )

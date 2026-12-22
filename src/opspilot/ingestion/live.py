@@ -140,6 +140,8 @@ class LiveMonitor:
                 "rejected": run.counts.get("rejected", 0) + rejected,
             }
         METRICS.records.inc(inserted)
+        if raw:
+            METRICS.source_lag.set(now.timestamp() - max(float(str(r["time"])) for r in raw))
         return inserted
 
     def _window(self, start: datetime, end: datetime, now: datetime) -> list[FeatureRow]:

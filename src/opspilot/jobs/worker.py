@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import threading
 import uuid
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from langgraph.types import Command
@@ -23,9 +25,9 @@ log = logging.getLogger(__name__)
 
 class Worker:
     def __init__(
-        self, queue: JobQueue, graph: Any, index: KnowledgeIndex, knowledge_dir: Any
+        self, queue: JobQueue, graph: Any, index: KnowledgeIndex, knowledge: Sequence[Path]
     ) -> None:
-        self.queue, self.graph, self.index, self.knowledge_dir = queue, graph, index, knowledge_dir
+        self.queue, self.graph, self.index, self.knowledge = queue, graph, index, knowledge
         self.engine = queue.engine
         self.owner = f"worker-{uuid.uuid4().hex[:8]}"
         self._stop = threading.Event()
@@ -77,13 +79,13 @@ class Worker:
         beat.start()
         try:
             if job.kind == "index":
-                self.index.build(self.knowledge_dir)
+                self.index.build(*self.knowledge)
             else:
                 self._investigate(job)
-            self.queue.complete(job.job_id)
+            self.queue.complete(job.job_id, self.owner)
         except Cancelled:
             self._finish(job.investigation_id, "CANCELLED", "Investigation cancelled")
-            self.queue.complete(job.job_id)
+            self.queue.complete(job.job_id, self.owner)
         except Exception as exc:
             log.warning("job %s failed: %s", job.kind, type(exc).__name__, exc_info=True)
             if not self.queue.retry_or_fail(job.job_id, type(exc).__name__):

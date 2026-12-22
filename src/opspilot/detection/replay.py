@@ -13,6 +13,7 @@ from opspilot.detection.config import DetectionConfig
 from opspilot.detection.features import FEATURE_VERSION, FeatureRow, compute_window
 from opspilot.detection.rules import Detector, Finding
 from opspilot.incidents.manager import IncidentManager
+from opspilot.observability import METRICS
 from opspilot.storage import models as m
 from opspilot.storage.db import session_scope
 from opspilot.telemetry.repository import TelemetryRepository
@@ -107,7 +108,8 @@ class StreamingDetector:
         abnormal: set[str] = set()
         for row in rows:
             self.history[row.service] = [*self.history[row.service][-9:], row]
-            findings = [f for d in self.detectors for f in d.detect(row)]
+            with METRICS.detector_seconds.time():
+                findings = [f for d in self.detectors for f in d.detect(row)]
             if findings:
                 abnormal.add(row.service)
             for finding, episode in self.persistence.step(row.service, findings):

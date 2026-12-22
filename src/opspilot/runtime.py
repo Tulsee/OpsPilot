@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from langgraph.checkpoint.sqlite import SqliteSaver
+from sqlalchemy import func, select
 
 from opspilot.agent.graph import build_graph
 from opspilot.agent.llm import OllamaProvider, Provider
@@ -31,7 +32,8 @@ from opspilot.knowledge.rerank import CrossEncoderReranker
 from opspilot.observability import METRICS
 from opspilot.operations import require_space
 from opspilot.settings import Settings
-from opspilot.storage.db import create_db_engine, migrate
+from opspilot.storage import models as m
+from opspilot.storage.db import create_db_engine, migrate, session_scope
 from opspilot.telemetry.repository import TelemetryRepository
 from opspilot.tools.config import load_agent_config
 from opspilot.verification.policy import load_policy
@@ -82,7 +84,7 @@ class Runtime:
         st.checkpoint_db.parent.mkdir(parents=True, exist_ok=True)
         self._checkpoints = sqlite3.connect(str(st.checkpoint_db), check_same_thread=False)
         self.graph = build_graph(self.steps, SqliteSaver(self._checkpoints))
-        self.worker = Worker(self.queue, self.graph, self.index, st.knowledge_dir)
+        self.worker = Worker(self.queue, self.graph, self.index, st.knowledge_sources)
 
     def start_background(self) -> None:
         """Start the investigation worker and, when configured, live monitoring."""
@@ -104,8 +106,13 @@ class Runtime:
     def replay(self, run_id: str, rows: Sequence[FeatureRow] | None = None) -> list[str]:
         detectors = [RuleDetector(self.detection)]
         touched = replay_run(self.engine, self.catalog, run_id, detectors, self.detection, rows)
-        METRICS.windows.inc(len(rows or ()) or 1)
+        METRICS.windows.inc(self._windows(run_id) // len(self.catalog.ids))
         return touched
+
+    def _windows(self, run_id: str) -> int:
+        with session_scope(self.engine) as s:
+            q = select(func.count()).select_from(m.FeatureWindow)
+            return s.scalar(q.where(m.FeatureWindow.run_id == run_id)) or 0
 
     def close(self) -> None:
         self.worker.stop()

@@ -105,6 +105,46 @@ function Review({ r, inv }: { r: Report; inv: Investigation }) {
   );
 }
 
+/** Publishing is a separate, edited step. Approval alone never adds knowledge. */
+function Postmortem({ reportId }: { reportId: string }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState<string | null>(null);
+  const [body, setBody] = useState<string | null>(null);
+  const [key] = useState(newKey);
+  const suggestion = useApi<{ title: string; body: string }>(open ? `/reports/${reportId}/postmortem` : null);
+  const send = useMutation({ mutationFn: () => api<{ doc_id: string; revision: number }>(`/reports/${reportId}/postmortem`, { method: "POST", key, body: { title: title ?? suggestion.data!.title, body: body ?? suggestion.data!.body } }) });
+  if (send.data) return <p className="notice" role="status">Published as {send.data.doc_id}, revision {send.data.revision}. Later investigations can find it once the index is rebuilt, usually within seconds. <Link to="/knowledge">Open knowledge</Link></p>;
+  if (!open) return <button onClick={() => setOpen(true)}>Write a postmortem</button>;
+  return (
+    <section className="panel" aria-label="Postmortem">
+      <h2>Postmortem</h2>
+      <Loaded query={suggestion}>
+        {(s) => (
+          <form className="form" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
+            <p className="soft">Remove names and anything private before publishing. Later investigations can read this text as guidance.</p>
+            <label>Title <input required minLength={3} maxLength={150} value={title ?? s.title} onChange={(e) => setTitle(e.target.value)} /></label>
+            <label>Text <textarea required rows={14} maxLength={20000} value={body ?? s.body} onChange={(e) => setBody(e.target.value)} /></label>
+            {send.error && <Problem error={send.error} />}
+            <div className="actions"><button className="primary" disabled={send.isPending}>Publish postmortem</button><button type="button" onClick={() => setOpen(false)}>Cancel</button></div>
+          </form>
+        )}
+      </Loaded>
+    </section>
+  );
+}
+
+function Ledger({ items, open }: { items: Evidence[]; open: (id: string) => void }) {
+  const [kind, setKind] = useState("");
+  const shown = items.filter((e) => !kind || e.kind === kind);
+  return (
+    <section>
+      <h2>All evidence</h2>
+      <label>Type <select value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types ({items.length})</option>{[...new Set(items.map((e) => e.kind))].map((k) => <option key={k} value={k}>{words(k)} ({items.filter((e) => e.kind === k).length})</option>)}</select></label>
+      <ul className="plain">{shown.map((e) => <li key={e.evidence_id}><Cite ids={[e.evidence_id]} onOpen={open} /> {e.statement}</li>)}</ul>
+    </section>
+  );
+}
+
 function ReportView({ r, inv, open }: { r: Report; inv: Investigation; open: (id: string) => void }) {
   const p = r.payload as unknown as Payload;
   const services = ((inv.scope as { services?: string[] }).services ?? []).slice();
@@ -189,7 +229,9 @@ export function InvestigationPage() {
                     <button disabled={v.cancel_requested || cancel.isPending} onClick={() => cancel.mutate()}>{v.cancel_requested ? "Cancelling after this step" : "Cancel investigation"}</button></div>
                 )}
                 {all.length > 1 && <label>Report revision <select value={report?.revision} onChange={(e) => setRevision(Number(e.target.value))}>{all.map((r) => <option key={r.revision} value={r.revision}>{r.revision}, {r.origin === "human_edit" ? "edited" : "generated"}</option>)}</select></label>}
-                {report && <ReportView r={report} inv={v} open={setOpen} />}
+                {report && <ReportView key={report.report_id} r={report} inv={v} open={setOpen} />}
+                {report?.status === "approved" && <Postmortem key={`p${report.report_id}`} reportId={report.report_id} />}
+                {!!evidence.data?.items.length && <Ledger items={evidence.data.items} open={setOpen} />}
               </div>
               <aside>
                 {report?.status === "draft" && v.status === "AWAITING_REVIEW" && <Review key={report.report_id} r={report} inv={v} />}

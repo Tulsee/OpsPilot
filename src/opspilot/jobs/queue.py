@@ -138,9 +138,11 @@ class JobQueue:
             )
             return r.rowcount == 1
 
-    def complete(self, job_id: str) -> None:
+    def complete(self, job_id: str, owner: str | None = None) -> None:
         with session_scope(self.engine) as s:
             job = s.get_one(m.Job, job_id)
+            if owner is not None and job.lease_owner != owner:
+                return  # the lease expired and another worker owns the job now
             job.status, job.lease_owner, job.lease_until_us = "DONE", None, None
 
     def retry_or_fail(self, job_id: str, reason: str) -> bool:

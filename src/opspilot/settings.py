@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     telemetry_retention_days: int = Field(7, ge=1)
     allow_mutating_tools: bool = False
 
+    @property
+    def knowledge_sources(self) -> list[Path]:
+        """Reviewed documents plus postmortems published by this installation."""
+        return [self.knowledge_dir, self.data_root / "postmortems"]
+
     @model_validator(mode="after")
     def _safe(self) -> Settings:
         if self.allow_mutating_tools:

@@ -147,6 +147,44 @@ class IncidentDetail(IncidentOut):
     changes: list[dict[str, Any]]
     interval: dict[str, datetime]
     default_cutoff: datetime
+    confirmed_causes: list[dict[str, Any]]
+    cause_options: list[str]
+
+
+class SplitRequest(StrictModel):
+    version: int
+    alert_ids: Annotated[
+        list[Annotated[str, StringConstraints(max_length=96)]], Field(max_length=100)
+    ]
+
+
+class MergeRequest(StrictModel):
+    version: int
+    other_id: Annotated[str, StringConstraints(max_length=32)]
+    other_version: int
+
+
+class CauseConfirmation(StrictModel):
+    version: int
+    cause_id: Annotated[str, StringConstraints(max_length=64)]
+    service: Annotated[str, StringConstraints(max_length=64)]
+    basis: Annotated[str, StringConstraints(max_length=2000)]
+
+
+class PostmortemDraft(BaseModel):
+    title: str
+    body: str
+
+
+class PostmortemIn(StrictModel):
+    title: Annotated[str, StringConstraints(min_length=3, max_length=150)]
+    body: Annotated[str, StringConstraints(min_length=10, max_length=20_000)]
+
+
+class PostmortemOut(BaseModel):
+    doc_id: str
+    revision: int
+    index_job: str
 
 
 class InvestigationAccepted(BaseModel):

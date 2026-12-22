@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, newKey, type Incident, type IncidentDetail, type Run, type Services } from "./api";
-import { DISPOSITIONS, SIGNALS, utcTime, words } from "./format";
+import { cause, DISPOSITIONS, SIGNALS, utcTime, words } from "./format";
 import { Signals } from "./Signals";
 import { Loaded, Problem, Status, useApi, When } from "./ui";
 
@@ -63,7 +63,7 @@ export function Incidents() {
       <div className="title"><h1>Incidents</h1>{!creating && <button onClick={() => setCreating(true)}>Create incident</button>}</div>
       {creating && <ManualForm close={() => setCreating(false)} />}
       <div className="filters">
-        {pick("Status", status, setStatus, ["OPEN", "ACKNOWLEDGED", "REOPENED", "RESOLVED"])}
+        {pick("Status", status, setStatus, ["OPEN", "ACKNOWLEDGED", "REOPENED", "RESOLVED", "MERGED"])}
         {pick("Severity", severity, setSeverity, ["low", "medium", "high"])}
         {pick("Service", service, setService, services.data?.items.map((s) => s.id) ?? [])}
       </div>
@@ -120,24 +120,97 @@ function StartInvestigation({ d }: { d: IncidentDetail }) {
   );
 }
 
+type Act = (path: string, body: Record<string, unknown>) => void;
+
+function Alerts({ d, act }: { d: IncidentDetail; act: Act }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const rows = d.alerts as Record<string, string>[];
+  const chosen = picked.filter((i) => rows.some((a) => a.alert_id === i));
+  if (!rows.length) return <p className="empty">No detector alert covers this incident.</p>;
+  return (
+    <>
+      <div className="scroll"><table><thead><tr>{rows.length > 1 && <th>Select</th>}<th>Began (UTC)</th><th>Service</th><th>Signal</th><th>Severity</th></tr></thead><tbody>
+        {rows.map((a) => {
+          const id = a.alert_id!, name = SIGNALS[a.metric!] ?? words(a.signal!);
+          return (
+            <tr key={id}>
+              {rows.length > 1 && <td><input type="checkbox" aria-label={`Select ${name} in ${a.service}`} checked={chosen.includes(id)} onChange={(e) => setPicked(e.target.checked ? [...chosen, id] : chosen.filter((x) => x !== id))} /></td>}
+              <td>{utcTime(a.start!)}</td><td>{a.service}</td><td>{name}</td><td><Status value={a.severity!} /></td>
+            </tr>
+          );
+        })}
+      </tbody></table></div>
+      {chosen.length > 0 && (
+        <p><button disabled={chosen.length === rows.length} onClick={() => act("split", { alert_ids: chosen })}>Move selected alerts to a new incident</button>
+          {chosen.length === rows.length && <span className="soft"> Leave at least one alert here.</span>}</p>
+      )}
+    </>
+  );
+}
+
+function Merge({ d, act }: { d: IncidentDetail; act: Act }) {
+  const others = useApi<{ items: Incident[] }>(`/incidents?run_id=${encodeURIComponent(d.run_id)}&limit=100`);
+  const [id, setId] = useState("");
+  const list = (others.data?.items ?? []).filter((i) => i.incident_id !== d.incident_id && i.status !== "MERGED");
+  const other = list.find((i) => i.incident_id === id);
+  if (!list.length) return null;
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); if (other) act("merge", { other_id: other.incident_id, other_version: other.version }); }}>
+      <label>Merge another incident into this one
+        <select value={id} onChange={(e) => setId(e.target.value)}><option value="">Choose an incident</option>{list.map((i) => <option key={i.incident_id} value={i.incident_id}>{i.incident_id}: {i.title}</option>)}</select>
+      </label>
+      <button disabled={!other}>Merge incidents</button>
+    </form>
+  );
+}
+
+function ConfirmCause({ d, act }: { d: IncidentDetail; act: Act }) {
+  const [id, setId] = useState("");
+  const [service, setService] = useState(d.services[d.services.length - 1] ?? "");
+  const [basis, setBasis] = useState("");
+  return (
+    <details>
+      <summary>Record a confirmed cause</summary>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); act("confirm-cause", { cause_id: id, service, basis }); }}>
+        <p className="soft">Use this after checking the cause outside OpsPilot. Reports stay as they were.</p>
+        <label>Cause <select required value={id} onChange={(e) => setId(e.target.value)}><option value="">Choose a cause</option>{d.cause_options.map((c) => <option key={c} value={c}>{cause(c)}</option>)}</select></label>
+        <label>Service <select value={service} onChange={(e) => setService(e.target.value)}>{Object.keys(d.topology).map((s) => <option key={s}>{s}</option>)}</select></label>
+        <label>How it was confirmed <textarea required rows={3} maxLength={2000} value={basis} onChange={(e) => setBasis(e.target.value)} /></label>
+        <button disabled={!id || !basis.trim()}>Record confirmed cause</button>
+      </form>
+    </details>
+  );
+}
+
 export function IncidentPage() {
   const { id } = useParams();
   const query = useApi<IncidentDetail>(`/incidents/${id}`, 5000);
   const client = useQueryClient();
   const [note, setNote] = useState("");
+  const go = useNavigate();
   const act = useMutation({
-    mutationFn: (a: { action: string; version: number }) => api(`/incidents/${id}/${a.action}`, { method: "POST", body: a.action === "resolve" ? { version: a.version, note } : { version: a.version } }),
-    onSettled: () => client.invalidateQueries({ queryKey: [`/incidents/${id}`] }),
+    mutationFn: (a: { action: string; body: Record<string, unknown> }) => api<Incident>(`/incidents/${id}/${a.action}`, { method: "POST", body: a.body }),
+    onSuccess: (r, a) => { if (a.action === "split") go(`/incidents/${r.incident_id}`); },
+    onSettled: () => client.invalidateQueries(),
   });
   return (
     <Loaded query={query}>
       {(d) => {
-        const open = d.status !== "RESOLVED";
+        const open = !["RESOLVED", "MERGED"].includes(d.status);
+        const merged = (d.events as { kind: string; detail: { into?: string } }[]).find((e) => e.kind === "merged" && e.detail.into);
+        const change: Act = (action, body) => act.mutate({ action, body: { version: d.version, ...body } });
         return (
           <>
             <p><Link to="/incidents">All incidents</Link></p>
             <div className="title"><h1>{d.incident_id}: {d.title}</h1><Status value={d.status} /></div>
             <p className="soft">Began <When at={d.start} />, last seen <When at={d.last_seen} />. Severity {d.severity}. {d.origin === "manual" ? "Created by an engineer." : "Opened by a detector."}</p>
+            {d.status === "MERGED" && merged && <p className="notice">This incident was merged into <Link to={`/incidents/${merged.detail.into}`}>{merged.detail.into}</Link>. Its history stays readable here.</p>}
+            {act.error && <Problem error={act.error} />}
+            {d.confirmed_causes.length > 0 && (
+              <section className="panel"><h2>Confirmed by an engineer</h2>
+                <ul className="plain">{(d.confirmed_causes as Record<string, string>[]).map((c) => <li key={c.at}><strong>{cause(c.cause_id!)} in {c.service}</strong>, {c.actor}, <When at={c.at!} />: {c.basis}</li>)}</ul>
+              </section>
+            )}
             <div className="split">
               <div>
                 <section>
@@ -146,15 +219,11 @@ export function IncidentPage() {
                 </section>
                 <section>
                   <h2>Alerts</h2>
-                  {!d.alerts.length ? <p className="empty">No detector alert covers this incident.</p> : (
-                    <div className="scroll"><table><thead><tr><th>Began (UTC)</th><th>Service</th><th>Signal</th><th>Severity</th></tr></thead><tbody>
-                      {(d.alerts as Record<string, string>[]).map((a) => <tr key={a.alert_id}><td>{utcTime(a.start!)}</td><td>{a.service}</td><td>{SIGNALS[a.metric!] ?? words(a.signal!)}</td><td><Status value={a.severity!} /></td></tr>)}
-                    </tbody></table></div>
-                  )}
+                  <Alerts d={d} act={change} />
                 </section>
               </div>
               <aside>
-                <StartInvestigation key={d.incident_id} d={d} />
+                {d.status !== "MERGED" && <StartInvestigation key={d.incident_id} d={d} />}
                 <section>
                   <h2>Investigations</h2>
                   {!d.investigations.length ? <p className="soft">None yet.</p> : (
@@ -173,14 +242,14 @@ export function IncidentPage() {
                   <section>
                     <h2>Incident record</h2>
                     <div className="actions">
-                      {d.status !== "ACKNOWLEDGED" && <button onClick={() => act.mutate({ action: "acknowledge", version: d.version })}>Acknowledge</button>}
+                      {d.status !== "ACKNOWLEDGED" && <button onClick={() => change("acknowledge", {})}>Acknowledge</button>}
                     </div>
                     <label>Resolution note <textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-                    <button onClick={() => act.mutate({ action: "resolve", version: d.version })}>Mark resolved</button>
+                    <button onClick={() => change("resolve", { note })}>Mark resolved</button>
                     <p className="soft">This updates the record only.</p>
-                    {act.error && <Problem error={act.error} />}
                   </section>
                 )}
+                {d.status !== "MERGED" && <section><h2>Corrections</h2><Merge key={`m${d.incident_id}`} d={d} act={change} /><ConfirmCause key={`c${d.version}`} d={d} act={change} /></section>}
                 <section>
                   <h2>History</h2>
                   <ul className="plain">{(d.events as Record<string, string>[]).map((e, i) => <li key={i}>{words(e.kind!)} by {e.actor}</li>)}</ul>

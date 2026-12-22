@@ -50,7 +50,10 @@ def _snapshot(source: Path, target: Path) -> None:
         a.backup(b)
 
 
-def backup(database_url: str, checkpoint_db: Path, knowledge_dir: str | Path, out: Path) -> Path:
+def backup(
+    database_url: str, checkpoint_db: Path, knowledge_dir: str | Path, out: Path,
+    postmortems: Path | None = None,
+) -> Path:  # fmt: skip
     name = make_url(database_url).database
     if not name or not Path(name).is_file():
         raise OperationError("the application database does not exist")
@@ -60,6 +63,8 @@ def backup(database_url: str, checkpoint_db: Path, knowledge_dir: str | Path, ou
     if checkpoint_db.is_file():
         _snapshot(checkpoint_db, folder / "checkpoints.db")
     shutil.copytree(knowledge_dir, folder / "knowledge")
+    if postmortems and postmortems.is_dir():
+        shutil.copytree(postmortems, folder / "postmortems")
     files = sorted(p for p in folder.rglob("*") if p.is_file())
     listing = {p.relative_to(folder).as_posix(): _sha(p) for p in files}
     (folder / "backup.json").write_text(json.dumps({"files": listing}, indent=1), encoding="utf-8")

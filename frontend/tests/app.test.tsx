@@ -24,7 +24,7 @@ const payload = {
 const incident = { incident_id: "INC-0001", title: "orders: slow", environment: "local-demo", run_id: "run-1", services: ["orders"], severity: "high", status: "OPEN", origin: "detector", start: T, last_seen: "2026-12-01T10:09:00Z", recovered: null, version: 1, latest_investigation: null };
 const inv = { investigation_id: "inv-1", incident_id: "INC-0001", parent_id: null, mode: "agentic", as_of: "2026-12-01T10:08:00Z", status: "AWAITING_REVIEW", stage: "report_ready", disposition: "supported_hypothesis", tool_calls_used: 9, tool_calls_limit: 12, model_calls_used: 3, model_calls_limit: 5, compute_ms: 900, cancel_requested: false, draft_report_id: "rep-1-v1", warnings: [], error: null, scope: { services: ["orders", "payments"] }, created: T, finished: null };
 
-let routes: Record<string, unknown>;
+let routes: Record<string, any>;
 let posts: { path: string; body: any; key: string | null }[];
 
 beforeEach(() => {
@@ -33,7 +33,7 @@ beforeEach(() => {
     "/services": { run_id: "run-1", source_kind: "synthetic_lab", window_start: T, window_end: T, open_incidents: 1, signals: ["http_p95_latency"], items: [{ id: "orders", owner: "lab", criticality: "high", dependencies: [], health: "stale", freshness_seconds: 90, coverage: 0.5, missing_streams: ["http_requests_total"], headline: ["http_p95_latency", "http_error_rate", "http_request_rate"].map((signal) => ({ signal, unit: "ms", value: null })), open_incidents: 1 }] },
     "/runs": { items: [{ run_id: "run-1", environment: "local-demo", source_kind: "synthetic_lab", status: "COMPLETED", start: T, end: "2026-12-01T10:20:00Z", counts: {} }], total: 1, limit: 50, offset: 0 },
     "/incidents": { items: [incident], total: 1, limit: 50, offset: 0 },
-    "/incidents/INC-0001": { ...incident, impact: {}, alerts: [{ alert_id: "a", service: "orders", signal: "latency", metric: "http_p95_latency", severity: "high", start: T, end: T, score: 2, threshold: 1, detector: "rules-1" }], events: [], investigations: [], topology: { orders: ["payments"], payments: [] }, changes: [], interval: { data_start: T, data_end: "2026-12-01T10:20:00Z", cutoff_max: "2026-12-01T10:20:00Z" }, default_cutoff: "2026-12-01T10:08:00Z" },
+    "/incidents/INC-0001": { ...incident, impact: {}, alerts: [{ alert_id: "a", service: "orders", signal: "latency", metric: "http_p95_latency", severity: "high", start: T, end: T, score: 2, threshold: 1, detector: "rules-1" }], events: [], investigations: [], topology: { orders: ["payments"], payments: [] }, changes: [], interval: { data_start: T, data_end: "2026-12-01T10:20:00Z", cutoff_max: "2026-12-01T10:20:00Z" }, default_cutoff: "2026-12-01T10:08:00Z", confirmed_causes: [], cause_options: ["db_pool_contention"] },
     "/investigations/inv-1": inv,
     "/investigations/inv-1/events": { items: [{ seq: 1, at: T, stage: "collect", message: "Collecting initial observations" }] },
     "/investigations/inv-1/tool-calls": { items: [] },
@@ -131,4 +131,62 @@ test("failed, cancelled and insufficient states are explained", async () => {
 test("evaluation page never invents results", async () => {
   open("/evaluation");
   expect(await screen.findByText(/No benchmark results have been published/)).toBeTruthy();
+});
+
+test("selected alerts can be moved to a new incident, but never all of them", async () => {
+  const d = routes["/incidents/INC-0001"];
+  routes["/incidents/INC-0001"] = { ...d, version: 4, alerts: [...d.alerts, { ...d.alerts[0], alert_id: "b", service: "gateway" }] };
+  open("/incidents/INC-0001");
+  const boxes = await screen.findAllByRole("checkbox");
+  for (const b of boxes) await userEvent.click(b);
+  const move = screen.getByRole("button", { name: "Move selected alerts to a new incident" }) as HTMLButtonElement;
+  expect(move.disabled).toBe(true);
+  await userEvent.click(boxes[0]!);
+  await userEvent.click(move);
+  await waitFor(() => expect(posts[0]).toMatchObject({ path: "/incidents/INC-0001/split", body: { version: 4, alert_ids: ["b"] } }));
+});
+
+test("a merged incident points to its successor and offers no actions", async () => {
+  const d = routes["/incidents/INC-0001"];
+  routes["/incidents/INC-0001"] = { ...d, status: "MERGED", alerts: [], events: [{ at: T, actor: "x", kind: "merged", detail: { into: "INC-0002" } }] };
+  open("/incidents/INC-0001");
+  expect((await screen.findByRole("link", { name: "INC-0002" })).getAttribute("href")).toBe("/incidents/INC-0002");
+  expect(screen.queryByRole("button", { name: "Start investigation" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
+});
+
+test("a confirmed cause needs a cause and a written basis", async () => {
+  open("/incidents/INC-0001");
+  await userEvent.click(await screen.findByText("Record a confirmed cause"));
+  const save = screen.getByRole("button", { name: "Record confirmed cause" }) as HTMLButtonElement;
+  await userEvent.selectOptions(screen.getByLabelText("Cause"), "db_pool_contention");
+  expect(save.disabled).toBe(true);
+  await userEvent.type(screen.getByLabelText("How it was confirmed"), "Raised the pool size.");
+  await userEvent.click(save);
+  await waitFor(() => expect(posts[0]).toMatchObject({ path: "/incidents/INC-0001/confirm-cause", body: { cause_id: "db_pool_contention", basis: "Raised the pool size." } }));
+});
+
+test("only an approved report offers a postmortem, and the edited text is sent", async () => {
+  open("/investigations/inv-1");
+  await screen.findByRole("heading", { name: "Supported hypothesis" });
+  expect(screen.queryByRole("button", { name: "Write a postmortem" })).toBeNull();
+  cleanup();
+  const r = routes["/investigations/inv-1/reports"].items[0];
+  routes["/investigations/inv-1/reports"] = { items: [{ ...r, status: "approved" }] };
+  routes["/reports/rep-1-v1/postmortem"] = { title: "Slow orders", body: "## Symptoms" };
+  open("/investigations/inv-1");
+  await userEvent.click(await screen.findByRole("button", { name: "Write a postmortem" }));
+  const text = await screen.findByLabelText("Text");
+  await userEvent.type(text, " edited");
+  await userEvent.click(screen.getByRole("button", { name: "Publish postmortem" }));
+  await waitFor(() => expect(posts[0]).toMatchObject({ path: "/reports/rep-1-v1/postmortem", body: { title: "Slow orders", body: "## Symptoms edited" } }));
+});
+
+test("the evidence list can be filtered by type", async () => {
+  const e = routes["/investigations/inv-1/evidence"].items[0];
+  routes["/investigations/inv-1/evidence"].items.push({ ...e, evidence_id: "E09", kind: "log_summary", statement: "orders logged 12 timeouts" });
+  open("/investigations/inv-1");
+  await screen.findByText("orders logged 12 timeouts");
+  await userEvent.selectOptions(screen.getByLabelText("Type"), "metric_comparison");
+  expect(screen.queryByText("orders logged 12 timeouts")).toBeNull();
 });

@@ -24,6 +24,7 @@ from opspilot.knowledge.documents import KnowledgeDocument, load_corpus
 from opspilot.knowledge.embed import Embedder
 from opspilot.knowledge.fusion import weighted_rrf
 from opspilot.knowledge.lexical import bm25_rank
+from opspilot.observability import METRICS
 from opspilot.storage import models as m
 from opspilot.storage.db import now_us, session_scope
 from opspilot.timeutil import from_us, iso, to_us
@@ -109,9 +110,9 @@ class KnowledgeIndex:
 
     # -- build --------------------------------------------------------------
 
-    def build(self, source: str | Path) -> str:
+    def build(self, *sources: str | Path) -> str:
         """Build a new version and activate it only after both branches validate."""
-        docs = load_corpus(source)
+        docs = load_corpus(*sources)
         if not docs:
             raise ValueError("no documents found")
         model = self.embedder.name if self.embedder else "none"
@@ -265,7 +266,8 @@ class KnowledgeIndex:
         if self.reranker and mode == "hybrid":
             head = [i for i, _ in fused[: self.cfg.rerank_candidates]]
             try:
-                scores = self.reranker.score(query, [eligible[i][0].text for i in head])
+                with METRICS.rerank_seconds.time():
+                    scores = self.reranker.score(query, [eligible[i][0].text for i in head])
                 rerank = dict(zip(head, scores, strict=True))
                 fused = sorted(
                     fused, key=lambda x: (x[0] not in rerank, -rerank.get(x[0], 0), -x[1], x[0])
@@ -284,5 +286,7 @@ class KnowledgeIndex:
                     dense.index(i) + 1 if i in dense else None, rerank.get(i),
                 )
             )  # fmt: skip
+        METRICS.retrieval_seconds.labels(mode).observe(time.perf_counter() - started)
+        METRICS.retrieval_candidates.observe(len(eligible))
         result.elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
         return result

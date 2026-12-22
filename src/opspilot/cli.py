@@ -92,7 +92,9 @@ def _ingest(st: Settings, a: argparse.Namespace) -> int:
 def _index(st: Settings, a: argparse.Namespace) -> int:
     rt = _runtime(st)
     try:
-        _emit({"index_version": rt.index.build(a.source or st.knowledge_dir)})
+        _emit(
+            {"index_version": rt.index.build(*([a.source] if a.source else st.knowledge_sources))}
+        )
     finally:
         rt.close()
     return 0
@@ -171,7 +173,7 @@ def _demo(st: Settings, a: argparse.Namespace) -> int:
     rt = _runtime(st)
     try:
         if rt.index.version is None:
-            rt.index.build(st.knowledge_dir)
+            rt.index.build(*st.knowledge_sources)
         for scenario in a.scenario or ["S03", "S10"]:
             manifest = write_session(simulate_session(scenario, a.seed), st.data_root)
             run_id = rt.ingest(manifest).run_id
@@ -222,7 +224,9 @@ def _migrate(st: Settings, _: argparse.Namespace) -> int:
 
 
 def _backup(st: Settings, a: argparse.Namespace) -> int:
-    print(backup(st.database_url, st.checkpoint_db, st.knowledge_dir, a.out))
+    print(
+        backup(st.database_url, st.checkpoint_db, st.knowledge_dir, a.out, st.knowledge_sources[1])
+    )
     return 0
 
 

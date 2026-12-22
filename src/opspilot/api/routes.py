@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
@@ -15,6 +16,8 @@ from opspilot.api import schemas as x
 from opspilot.api.security import authenticate
 from opspilot.incidents.manager import ACTIVE
 from opspilot.investigation import default_cutoff
+from opspilot.knowledge import postmortems
+from opspilot.knowledge.documents import DocumentError
 from opspilot.operations import require_space
 from opspilot.reports.render import render_markdown
 from opspilot.reports.review import submit_review
@@ -22,7 +25,7 @@ from opspilot.runtime import Runtime
 from opspilot.schemas.common import UtcDatetime
 from opspilot.schemas.evidence import EvidenceRecord
 from opspilot.storage import models as m
-from opspilot.storage.db import session_scope
+from opspilot.storage.db import audit, session_scope
 from opspilot.telemetry.repository import SIGNALS, Signal, TelemetryScope
 from opspilot.timeutil import from_us, iso, utcnow
 from opspilot.tools.ledger import EvidenceLedger
@@ -250,6 +253,7 @@ def incident_detail(rt: Rt, _: Actor, incident_id: str) -> x.IncidentDetail:
             .order_by(m.ChangeEventRow.event_us)
             .limit(20)
         ).all()
+    history = rt.incidents.events(incident_id)
     first, last = from_us(run.start_us or inc.start_us), from_us(run.end_us or inc.last_seen_us)
     return x.IncidentDetail(
         **_incident(inc, runs[0] if runs else None),
@@ -265,7 +269,7 @@ def incident_detail(rt: Rt, _: Actor, incident_id: str) -> x.IncidentDetail:
         ],
         events=[
             {"at": iso(from_us(e.at_us)), "actor": e.actor, "kind": e.kind, "detail": e.detail}
-            for e in rt.incidents.events(incident_id)
+            for e in history
         ],
         investigations=[_brief(v) for v in runs],
         topology={sv.id: sv.dependencies for sv in rt.catalog.services},
@@ -275,6 +279,11 @@ def incident_detail(rt: Rt, _: Actor, incident_id: str) -> x.IncidentDetail:
         ],
         interval={"data_start": first, "data_end": last, "cutoff_max": last},
         default_cutoff=default_cutoff(rt.engine, incident_id),
+        confirmed_causes=[
+            {**e.detail, "actor": e.actor, "at": iso(from_us(e.at_us))}
+            for e in history if e.kind == "cause_confirmed"
+        ],
+        cause_options=[*rt.policy.causes],
     )  # fmt: skip
 
 
@@ -287,6 +296,32 @@ def acknowledge(rt: Rt, actor: Actor, incident_id: str, body: x.VersionedAction)
 @router.post("/incidents/{incident_id}/resolve")
 def resolve(rt: Rt, actor: Actor, incident_id: str, body: x.Resolution) -> x.IncidentOut:
     rt.incidents.resolve(incident_id, actor, body.version, body.note)
+    return x.IncidentOut(**_incident(rt.incidents.get(incident_id)))
+
+
+@router.post("/incidents/{incident_id}/split", status_code=201)
+def split(rt: Rt, actor: Actor, incident_id: str, body: x.SplitRequest) -> x.IncidentOut:
+    """Move alerts that belong to a different problem into their own incident."""
+    new = rt.incidents.split(incident_id, actor, body.version, body.alert_ids)
+    return x.IncidentOut(**_incident(rt.incidents.get(new)))
+
+
+@router.post("/incidents/{incident_id}/merge")
+def merge(rt: Rt, actor: Actor, incident_id: str, body: x.MergeRequest) -> x.IncidentOut:
+    rt.incidents.merge(incident_id, actor, body.version, body.other_id, body.other_version)
+    return x.IncidentOut(**_incident(rt.incidents.get(incident_id)))
+
+
+@router.post("/incidents/{incident_id}/confirm-cause")
+def confirm_cause(
+    rt: Rt, actor: Actor, incident_id: str, body: x.CauseConfirmation
+) -> x.IncidentOut:
+    """Record a cause that an engineer established independently of the report."""
+    if body.cause_id not in rt.policy.causes:
+        raise HTTPException(422, "unknown cause")
+    rt.incidents.confirm_cause(
+        incident_id, actor, body.version, body.cause_id, body.service, body.basis
+    )
     return x.IncidentOut(**_incident(rt.incidents.get(incident_id)))
 
 
@@ -485,6 +520,56 @@ def export(
         text, media = render_markdown(out.payload, notes, out.status), "text/markdown"
     name = f'attachment; filename="{out.report_id}.{format}"'
     return PlainTextResponse(text, media_type=media, headers={"Content-Disposition": name})
+
+
+def _approved(rt: Runtime, report_id: str) -> tuple[m.Report, m.Incident]:
+    with session_scope(rt.engine) as s:
+        report = _need(s.get(m.Report, report_id))
+        inv = s.get_one(m.Investigation, report.investigation_id)
+        if report.status != "approved":
+            raise HTTPException(409, "only an approved report can become a postmortem")
+        return report, s.get_one(m.Incident, inv.incident_id)
+
+
+@router.get("/reports/{report_id}/postmortem")
+def postmortem_draft(rt: Rt, _: Actor, report_id: str) -> x.PostmortemDraft:
+    """Suggested sanitized text. An engineer edits it before anything is published."""
+    report, inc = _approved(rt, report_id)
+    causes = {k: v.description for k, v in rt.policy.causes.items()}
+    events = rt.incidents.events(inc.incident_id)
+    confirmed = [e.detail["cause_id"] for e in events if e.kind == "cause_confirmed"]
+    return x.PostmortemDraft(
+        title=postmortems.sanitize(inc.title), body=postmortems.draft(report.payload, causes, confirmed)
+    )  # fmt: skip
+
+
+@router.post("/reports/{report_id}/postmortem", status_code=202)
+def publish_postmortem(
+    rt: Rt, actor: Actor, report_id: str, body: x.PostmortemIn, key: Key
+) -> x.PostmortemOut:
+    """Publish the edited text as a new document revision and rebuild the index."""
+    report, inc = _approved(rt, report_id)
+    require_space(rt.settings.data_root)
+    folder = rt.settings.data_root / postmortems.FOLDER
+    base = hashlib.sha256(report.investigation_id.encode()).hexdigest()[:10]
+    doc_id = f"postmortem-{base}"
+    scoped, request = f"postmortem:{actor}:{key}", [report_id, body.title, body.body]
+    with session_scope(rt.engine) as s:
+        job = rt.queue.existing(s, scoped, request)
+        if job is None:
+            revision = len(list(folder.glob(f"{doc_id}-r*.md"))) + 1
+            job = rt.queue.enqueue(s, "index", scoped, request, None, {"revision": revision})
+            try:
+                postmortems.write(
+                    folder, doc_id, revision, body.title, body.body, list(inc.services), actor,
+                    "approved incident report", utcnow(),
+                )  # fmt: skip
+            except DocumentError as exc:
+                raise HTTPException(422, str(exc)) from None
+            audit(s, actor, report_id, "postmortem.publish", document=doc_id, revision=revision)
+        return x.PostmortemOut(
+            doc_id=doc_id, revision=job.payload["revision"], index_job=job.job_id
+        )
 
 
 # -- knowledge and evaluation ------------------------------------------------

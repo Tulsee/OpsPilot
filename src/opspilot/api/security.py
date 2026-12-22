@@ -38,7 +38,10 @@ def guard(settings: Settings) -> Callable[..., Awaitable[Response]]:
             return problem(400, "invalid_host", "this service only answers on loopback names")
         origin = request.headers.get("origin")
         if request.method not in ("GET", "HEAD", "OPTIONS"):
-            if origin and _host(urlsplit(origin).netloc) != host:
+            if (
+                origin
+                and urlsplit(origin).netloc.lower() != request.headers.get("host", "").lower()
+            ):
                 return problem(403, "cross_origin", "cross-origin writes are not allowed")
             length = request.headers.get("content-length")
             if length is None and "transfer-encoding" in request.headers:

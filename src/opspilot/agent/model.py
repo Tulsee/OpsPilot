@@ -227,6 +227,8 @@ class ModelAgent:
             try:
                 with METRICS.model_seconds.time():
                     raw = self.provider.generate(messages, schema, limits)
+                for kind, n in self.provider.last_usage.items():
+                    METRICS.model_tokens.labels(kind.removesuffix("_tokens")).inc(n)
             except ModelError as exc:
                 reason = str(exc)
                 break
@@ -241,6 +243,8 @@ class ModelAgent:
                     *messages[:2],
                     {"role": "user", "content": f"The previous reply was invalid at: {', '.join(fields)}. Reply again with valid JSON only."},
                 ]  # fmt: skip
+        if reason in ("deadline", "model_call_budget"):
+            METRICS.budget_exhausted.labels("time" if reason == "deadline" else "model").inc()
         log.warning("model step fell back: %s", reason)
         text = f"Model step used the deterministic fallback ({reason})"
         if text not in warnings:
