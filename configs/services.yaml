@@ -1,0 +1,20 @@
+topology_version: "1"
+valid_from: 2026-01-01T00:00:00Z
+environment: local-demo
+services:
+  - id: gateway
+    owner: lab-maintainer
+    criticality: high
+    dependencies: [orders]
+    expected_metrics: [http_requests_total, http_request_duration_seconds, dependency_request_duration_seconds]
+  - id: orders
+    owner: lab-maintainer
+    criticality: high
+    dependencies: [payments]
+    expected_metrics: [http_requests_total, http_request_duration_seconds, dependency_request_duration_seconds,
+                       db_pool_wait_seconds, db_query_duration_seconds, queue_delay_seconds]
+  - id: payments
+    owner: lab-maintainer
+    criticality: medium
+    dependencies: []
+    expected_metrics: [http_requests_total, http_request_duration_seconds]
