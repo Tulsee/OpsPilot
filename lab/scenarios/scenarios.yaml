@@ -1,0 +1,44 @@
+# Evaluator/lab-only definitions. Never mounted into, or read by, the OpsPilot runtime.
+version: "1.0"
+scenarios:
+  S00: {causes: [normal], dispositions: [no_anomaly_observed]}
+  S01:
+    causes: [payment_latency]
+    faults: [{mode: payment_delay, service: payments, cause: payment_latency, amount: [0.6, 1.8]}]
+  S02:
+    causes: [payment_errors]
+    faults: [{mode: payment_error, service: payments, cause: payment_errors, amount: [0.25, 0.7]}]
+  S03:
+    causes: [db_pool_contention]
+    faults: [{mode: pool_wait, service: orders, cause: db_pool_contention, amount: [1.45, 1.9]}]
+  S04:
+    causes: [db_query_latency]
+    faults: [{mode: query_delay, service: orders, cause: db_query_latency, amount: [0.8, 1.8]}]
+  S05:
+    causes: [application_regression]
+    release: true
+    faults: [{mode: order_validation, service: orders, cause: application_regression, amount: [0.2, 0.6]}]
+  S06:
+    causes: [traffic_queueing]
+    burst: {service: orders, cause: traffic_queueing, rate: [9.0, 12.0]}
+  S07:
+    causes: [telemetry_missing]
+    metric_gap: {service: orders, cause: telemetry_missing}
+  S08:
+    causes: [normal]
+    burst: {rate: [3.6, 4.4]}
+    dispositions: [no_anomaly_observed]
+  S09:
+    causes: [payment_latency, db_pool_contention]
+    dispositions: [multiple_plausible_causes, supported_hypothesis]
+    faults:
+      - {mode: payment_delay, service: payments, cause: payment_latency, amount: [0.8, 1.5]}
+      - {mode: pool_wait, service: orders, cause: db_pool_contention, amount: [1.45, 1.8]}
+  S10:
+    causes: [db_query_latency]
+    dispositions: [insufficient_evidence, multiple_plausible_causes]
+    faults: [{mode: query_delay, service: orders, cause: db_query_latency, amount: [0.9, 1.6]}]
+    hide:
+      metrics: [db_pool_wait_seconds, db_query_duration_seconds, queue_delay_seconds]
+      operations: [db.pool.wait, db.query]
+      event_codes: [POOL_WAIT_TIMEOUT, SLOW_QUERY]
