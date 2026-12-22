@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     data_root: Path = Path("./data")
     knowledge_dir: Path = Path("./knowledge")
     index_dir: Path = Path("./var/index")
+    results_file: Path = Path("./evaluation/results/summary.json")
+    frontend_dir: Path = Path("./frontend/dist")
     model_dir: Path = Path("./artifacts/models")
     qdrant_url: str | None = None
     prometheus_url: str | None = None

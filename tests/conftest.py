@@ -1,6 +1,7 @@
-import os
+import hashlib
 import pickle
 import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -57,20 +58,32 @@ def sessions(tmp_path_factory):
     return get
 
 
+def _source_digest():
+    """Everything that influences a prepared database. Any change starts a fresh cache."""
+    h = hashlib.sha256(repr(sorted(SHORT.items())).encode())
+    roots = ["lab", "configs", "src/opspilot/ingestion", "src/opspilot/detection",
+             "src/opspilot/telemetry", "src/opspilot/storage", "src/opspilot/schemas"]  # fmt: skip
+    files = [f for r in roots for f in Path(r).rglob("*") if f.suffix in (".py", ".yaml")]
+    for f in sorted(
+        [*files, *Path("src/opspilot").glob("*.py"), Path("tests/conftest.py"), Path("uv.lock")]
+    ):
+        h.update(f.as_posix().encode() + f.read_bytes())
+    return h.hexdigest()[:16]
+
+
 @pytest.fixture(scope="session")
 def prepared(tmp_path_factory, template_db, catalog, sessions):
-    """Ingest and featurise each scenario once, shared by all xdist workers.
+    """Ingest and featurise each scenario once, shared by workers and by unchanged reruns.
 
     Returns (session, database file, feature rows). Tests copy the file, never write to it.
     """
-    base = tmp_path_factory.getbasetemp()
-    shared = (base.parent if os.environ.get("PYTEST_XDIST_WORKER") else base) / "prepared"
-    shared.mkdir(exist_ok=True)
+    shared = Path("var/test-cache") / _source_digest()
+    shared.mkdir(parents=True, exist_ok=True)
 
     def get(scenario):
         final = shared / scenario
         if not final.exists():
-            work = tmp_path_factory.mktemp("prep")
+            work = Path(tempfile.mkdtemp(prefix="tmp-", dir=shared))  # same drive as the cache
             s, manifest, root = sessions(scenario)
             db = work / "run.db"
             shutil.copy(template_db, db)
@@ -83,8 +96,10 @@ def prepared(tmp_path_factory, template_db, catalog, sessions):
             (work / "meta.pickle").write_bytes(pickle.dumps((s, rows)))
             try:
                 work.rename(final)
-            except OSError:  # another worker finished first with identical content
-                pass
+            except OSError:
+                if not final.exists():
+                    raise
+                shutil.rmtree(work)  # another worker finished first with identical content
         s, rows = pickle.loads((final / "meta.pickle").read_bytes())  # noqa: S301
         return s, final / "run.db", rows
 

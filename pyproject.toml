@@ -53,6 +53,7 @@ ignore = ["B008", "E501", "S311"]
 python_version = "3.12"
 ignore_missing_imports = true
 files = ["src/opspilot"]
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
