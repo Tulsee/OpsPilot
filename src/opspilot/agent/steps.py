@@ -1,0 +1,311 @@
+"""Investigation steps. Each is idempotent, so a replayed graph node repeats no side effect."""
+
+from __future__ import annotations
+
+import hashlib
+import time
+from collections.abc import Callable
+from typing import Any
+
+from sqlalchemy import Engine
+
+from opspilot.agent.state import InvestigationState
+from opspilot.catalog import Catalog
+from opspilot.investigation import add_event
+from opspilot.knowledge.index import KnowledgeIndex
+from opspilot.reports.build import build_payload
+from opspilot.schemas.evidence import EvidenceRecord
+from opspilot.schemas.reports import Hypothesis, Verification
+from opspilot.storage import models as m
+from opspilot.storage.db import now_us, session_scope
+from opspilot.telemetry.repository import Signal, TelemetryRepository
+from opspilot.tools.config import AgentConfig
+from opspilot.tools.ledger import EvidenceLedger
+from opspilot.tools.registry import BudgetExceeded, ToolRegistry
+from opspilot.tools.scope import InvestigationScope, build_scope
+from opspilot.verification.policy import EvidencePolicy
+from opspilot.verification.verifier import Verifier
+
+ALL_SIGNALS = [
+    Signal.LATENCY_P95, Signal.ERROR_RATE, Signal.REQUEST_RATE, Signal.POOL_WAIT,
+    Signal.QUERY_DURATION, Signal.QUEUE_DELAY, Signal.DEPENDENCY_LATENCY,
+    Signal.DEPENDENCY_ERROR_RATE,
+]  # fmt: skip
+
+
+class Cancelled(RuntimeError):
+    pass
+
+
+class DeadlineExceeded(RuntimeError):
+    pass
+
+
+class InvestigationSteps:
+    def __init__(
+        self,
+        engine: Engine,
+        catalog: Catalog,
+        index: KnowledgeIndex | None,
+        cfg: AgentConfig,
+        policy: EvidencePolicy,
+        planner: Any,
+        max_tool_calls: int = 12,
+        max_rounds: int = 2,
+        deadline_seconds: float = 180,
+        use_retrieval: bool = True,
+    ) -> None:
+        self.engine, self.catalog, self.cfg, self.policy = engine, catalog, cfg, policy
+        self.model = planner  # None selects the deterministic playbook
+        self.registry = ToolRegistry(
+            engine, TelemetryRepository(engine), catalog, index, cfg, max_tool_calls
+        )
+        self.verifier = Verifier(policy)
+        self.max_rounds, self.deadline_seconds = max_rounds, deadline_seconds
+        self.use_retrieval = use_retrieval
+
+    # -- durable bookkeeping ------------------------------------------------
+
+    def timed(
+        self, stage: str, message: str, fn: Callable[[InvestigationState], InvestigationState]
+    ) -> Callable[[InvestigationState], InvestigationState]:
+        """Wrap a step with cancellation, compute-deadline and progress records."""
+
+        def run(state: InvestigationState) -> InvestigationState:
+            inv_id = state["investigation_id"]
+            with session_scope(self.engine) as s:
+                inv = s.get_one(m.Investigation, inv_id)
+                if inv.cancel_requested:
+                    raise Cancelled(inv_id)
+                inv.stage = stage
+                add_event(s, inv_id, stage, message)
+            started = time.monotonic()
+            try:
+                return fn(state)
+            finally:
+                with session_scope(self.engine) as s:
+                    inv = s.get_one(m.Investigation, inv_id)
+                    inv.compute_ms += int((time.monotonic() - started) * 1000)
+
+        return run
+
+    def remaining_seconds(self, investigation_id: str) -> float:
+        """Budget left. Stored durably, so a restart cannot reset it."""
+        with session_scope(self.engine) as s:
+            used = s.get_one(m.Investigation, investigation_id).compute_ms
+        return self.deadline_seconds - used / 1000
+
+    def _scope(self, state: InvestigationState) -> InvestigationScope:
+        return InvestigationScope.model_validate(state["scope"])
+
+    def _evidence(self, state: InvestigationState) -> list[EvidenceRecord]:
+        return EvidenceLedger(self.engine, state["investigation_id"]).all()
+
+    def _call(self, state: InvestigationState, tool: str, args: dict[str, Any], why: str) -> bool:
+        """Execute one call and record a warning instead of failing the investigation."""
+        warnings = state.setdefault("warnings", [])
+        if self.remaining_seconds(state["investigation_id"]) <= 0:
+            _warn(warnings, "Compute deadline reached; remaining observations were not collected")
+            return False
+        try:
+            r = self.registry.execute(self._scope(state), tool, args, why)
+        except BudgetExceeded:
+            _warn(warnings, "Tool call budget exhausted; later observations were not collected")
+            return False
+        if r.status == "rejected":
+            _warn(warnings, f"A requested {tool} call was rejected ({r.error})")
+        elif r.status != "ok":
+            what = "Operational guidance" if tool == "retrieve_runbooks" else f"Source for {tool}"
+            _warn(warnings, f"{what} unavailable ({r.error})")
+        return r.status == "ok" and not r.cached
+
+    # -- steps --------------------------------------------------------------
+
+    def start(self, state: InvestigationState) -> InvestigationState:
+        inv_id = state["investigation_id"]
+        scope = build_scope(self.engine, self.catalog, inv_id, self.cfg)
+        with session_scope(self.engine) as s:
+            s.get_one(m.Investigation, inv_id).scope = scope.model_dump(mode="json")
+        return {
+            "investigation_id": inv_id, "scope": scope.model_dump(mode="json"), "rounds": 0,
+            "warnings": [], "pending_tool_calls": [], "planner_stopped": False,
+        }  # fmt: skip
+
+    def collect(self, state: InvestigationState) -> InvestigationState:
+        primary = self._scope(state).primary
+        self._call(state, "get_incident_summary", {}, "Alerts visible at the cutoff")
+        self._call(state, "get_data_quality", {"service": primary}, "Coverage and freshness")
+        metrics = [x.value for x in ALL_SIGNALS]
+        self._call(
+            state,
+            "compare_signals",
+            {"service": primary, "metrics": metrics},
+            "Compare with reference window",
+        )
+        self._call(state, "get_log_summary", {"service": primary}, "Warning and error templates")
+        return {"warnings": state["warnings"]}
+
+    def retrieve(self, state: InvestigationState) -> InvestigationState:
+        if self.use_retrieval:
+            query = symptom_query(self._scope(state), self._evidence(state))
+            self._call(
+                state, "retrieve_runbooks", {"query": query}, "Guidance for observed symptoms"
+            )
+        return {"warnings": state["warnings"]}
+
+    def playbook_calls(self, scope: InvestigationScope, round_: int) -> list[dict[str, Any]]:
+        p = scope.primary
+        near = [*self.catalog.dependencies(p), *self.catalog.dependents(p)]
+        near = [x for x in near if x in scope.services]
+        rounds: list[list[tuple[str, dict[str, Any], str]]] = [
+            [
+                ("get_trace_summary", {"service": p}, "Find the dominant stage"),
+                ("get_recent_changes", {"service": p}, "Look for a change near the onset"),
+            ],
+            [],
+        ]
+        if near:
+            metrics = [x.value for x in ALL_SIGNALS]
+            rounds[0].append(("compare_signals", {"service": near[0], "metrics": metrics}, "Compare the neighbouring service"))  # fmt: skip
+            rounds[1].append(("get_log_summary", {"service": near[0]}, "Errors at the neighbour"))
+        chosen = rounds[round_] if round_ < len(rounds) else []
+        return [{"tool": t, "arguments": a, "purpose": w} for t, a, w in chosen]
+
+    def plan(self, state: InvestigationState) -> InvestigationState:
+        scope, round_ = self._scope(state), state["rounds"]
+        calls: list[dict[str, Any]] | None = None
+        stopped = False
+        if self.model is not None:
+            calls, stopped = self.model.plan(
+                scope, self._evidence(state), round_, state["warnings"]
+            )
+        if calls is None:
+            calls = self.playbook_calls(scope, round_)
+        return {
+            "pending_tool_calls": calls[: self.cfg.followups_per_round],
+            "planner_stopped": stopped, "warnings": state["warnings"],
+        }  # fmt: skip
+
+    def execute(self, state: InvestigationState) -> InvestigationState:
+        new = 0
+        for c in state["pending_tool_calls"]:
+            new += self._call(state, c["tool"], c["arguments"], c.get("purpose", ""))
+        return {
+            "pending_tool_calls": [], "rounds": state["rounds"] + 1,
+            "planner_stopped": state.get("planner_stopped", False) or new == 0,
+            "warnings": state["warnings"],
+        }  # fmt: skip
+
+    def hypothesize(self, state: InvestigationState) -> InvestigationState:
+        scope, evidence = self._scope(state), self._evidence(state)
+        proposed: list[Hypothesis] | None = None
+        if self.model is not None:
+            proposed = self.model.hypothesize(scope, evidence, state["warnings"])
+        origin = "model"
+        if proposed is None:
+            proposed, origin = self.verifier.propose(scope, evidence), "playbook"
+        return {
+            "hypotheses": [h.model_dump() for h in proposed], "hypothesis_origin": origin,
+            "warnings": state["warnings"],
+        }  # fmt: skip
+
+    def verify(self, state: InvestigationState) -> InvestigationState:
+        result = self.verifier.verify(
+            self._scope(state), [Hypothesis.model_validate(h) for h in state["hypotheses"]],
+            self._evidence(state), state["hypothesis_origin"],
+        )  # fmt: skip
+        return {"verification": result.model_dump(), "disposition": result.disposition}
+
+    def wants_more(self, state: InvestigationState) -> bool:
+        """Routing uses counters and budgets, never model-provided text."""
+        inv_id = state["investigation_id"]
+        return (
+            state["rounds"] < self.max_rounds
+            and not state.get("planner_stopped")
+            and self.registry.calls_used(self._scope(state)) < self.registry.max_calls
+            and self.remaining_seconds(inv_id) > 0
+        )
+
+    def draft(self, state: InvestigationState) -> InvestigationState:
+        inv_id, scope = state["investigation_id"], self._scope(state)
+        report_id = f"rep-{inv_id.removeprefix('inv-')}-v1"
+        evidence = self._evidence(state)
+        with session_scope(self.engine) as s:
+            inv = s.get_one(m.Investigation, inv_id)
+            inv.tool_calls_used = self.registry.calls_used(scope)
+            if s.get(m.Report, report_id) is None:
+                payload = build_payload(
+                    s.get_one(m.Incident, scope.incident_id), inv, scope, evidence,
+                    Verification.model_validate(state["verification"]), self.policy,
+                    state["warnings"],
+                    {
+                        "agent_config": self.cfg.version,
+                        "model": self.model.name if self.model else None,
+                        "prompt_sha256": self.model.prompt_digest if self.model else None,
+                        "hypotheses_from": state["hypothesis_origin"],
+                        "tool_calls": inv.tool_calls_used,
+                        "model_calls": inv.llm_calls_used,
+                        "compute_ms": inv.compute_ms,
+                    },
+                )  # fmt: skip
+                s.add(
+                    m.Report(
+                        report_id=report_id, investigation_id=inv_id, revision=1,
+                        disposition=state["disposition"], status="draft", origin="system",
+                        payload=payload, created_us=now_us(),
+                    )
+                )  # fmt: skip
+            inv.disposition, inv.warnings = state["disposition"], list(state["warnings"])
+        return {"draft_report_id": report_id}
+
+    # -- deterministic orchestration ----------------------------------------
+
+    def run_playbook(self, investigation_id: str) -> InvestigationState:
+        """Model-free run used as the baseline and when no graph runtime is wanted."""
+        state: InvestigationState = {"investigation_id": investigation_id}
+        for step in (self.start, self.collect, self.retrieve):
+            state.update(step(state))
+        while True:
+            state.update(self.plan(state))
+            if state["pending_tool_calls"]:
+                state.update(self.execute(state))
+            else:
+                state["planner_stopped"] = True
+            state.update(self.hypothesize(state))
+            state.update(self.verify(state))
+            if not self.wants_more(state):
+                break
+        state.update(self.draft(state))
+        return state
+
+
+def _warn(warnings: list[str], text: str) -> None:
+    if text not in warnings:
+        warnings.append(text)
+
+
+def symptom_query(scope: InvestigationScope, evidence: list[EvidenceRecord]) -> str:
+    """Retrieval query built only from observed facts."""
+    words = {
+        "http_p95_latency": "elevated p95 latency",
+        "http_error_rate": "elevated 5xx error rate",
+        "http_request_rate": "request rate above normal",
+        "db_pool_wait_p95": "connection pool wait",
+        "db_query_p95": "slow storage statement duration",
+        "queue_delay_p95": "queue delay",
+        "dependency_p95_latency": "slow dependency call",
+        "dependency_error_rate": "dependency errors",
+    }
+    parts = [scope.primary]
+    for e in evidence:
+        if e.kind == "metric_comparison" and e.facts["state"] == "abnormal":
+            parts.append(words[e.facts["metric"]])
+        elif e.kind == "log_templates":
+            parts += [t["template"] for t in e.facts["templates"][:3] if t["count"] >= 3]
+        elif e.kind == "data_quality" and e.facts["stopped_streams"]:
+            parts.append("missing stale metrics")
+    return "; ".join(dict.fromkeys(parts))[:500]
+
+
+def text_digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()

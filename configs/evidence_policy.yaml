@@ -1,0 +1,100 @@
+# Evidence patterns per candidate cause. These describe what must be observed, not which answer
+# is expected. Used by the deterministic playbook and by the verifier that gates model output.
+version: "1"
+next_checks:
+  inspect_payment_latency: Compare payment service latency and saturation metrics with the caller's view.
+  inspect_payment_errors: Review the payment service status, quota and error codes in read-only dashboards.
+  inspect_pool_metrics: Review read-only pool usage, configured size and peak concurrent requests.
+  compare_query_duration: Compare statement duration with pool acquisition wait over the same interval.
+  inspect_transaction_time: Review transaction duration and recent data-volume or schema changes.
+  review_release_diff: Review the release notes and change diff with the owning team.
+  compare_traffic_capacity: Compare arrival rate with measured capacity and look for one dominant route.
+  inspect_scrape_status: Check collector and scrape target status; treat service health as unknown.
+  open_slow_trace: Open the cited trace and confirm which stage dominates.
+  collect_missing_signal: Collect the missing measurements listed in this report, then investigate again.
+  request_engineer_review: Ask the on-call engineer to review the cited evidence.
+causes:
+  payment_latency:
+    description: Payment service responds slowly and callers inherit the delay.
+    component: payments
+    primary:
+      - {metric: http_p95_latency, service: payments, state: abnormal}
+      - {metric: dependency_p95_latency, service: orders, state: abnormal}
+    corroborating:
+      - {metric: http_p95_latency, service: payments, state: abnormal}
+      - {metric: dependency_p95_latency, service: orders, state: abnormal}
+      - {trace: "payments POST /authorize"}
+    contrary: [{metric: http_p95_latency, service: payments, state: normal}]
+    next_checks: [inspect_payment_latency, open_slow_trace]
+  payment_errors:
+    description: Payment service rejects or fails calls and callers return errors.
+    component: payments
+    primary:
+      - {metric: http_error_rate, service: payments, state: abnormal}
+      - {metric: dependency_error_rate, service: orders, state: abnormal}
+    corroborating:
+      - {metric: http_error_rate, service: payments, state: abnormal}
+      - {metric: dependency_error_rate, service: orders, state: abnormal}
+      - {log: AUTHORIZATION_UNAVAILABLE, service: payments}
+      - {log: DEPENDENCY_ERROR, service: orders}
+    contrary: [{metric: http_error_rate, service: payments, state: normal}]
+    next_checks: [inspect_payment_errors, open_slow_trace]
+  db_pool_contention:
+    description: Requests wait a long time to acquire a storage connection.
+    component: orders
+    primary:
+      - {metric: db_pool_wait_p95, service: orders, state: abnormal}
+      - {log: POOL_WAIT_TIMEOUT, service: orders}
+    corroborating:
+      - {log: POOL_WAIT_TIMEOUT, service: orders}
+      - {trace: db.pool.wait}
+      - {metric: http_p95_latency, service: orders, state: abnormal}
+    contrary: [{metric: db_pool_wait_p95, service: orders, state: normal}]
+    # long statements hold connections, so pool wait can be a side effect
+    explained_by: [db_query_latency]
+    distinguishing: [{metric: db_query_p95, service: orders}]
+    direct: [{log: POOL_WAIT_TIMEOUT, service: orders}, {trace: db.pool.wait}]
+    next_checks: [inspect_pool_metrics, compare_query_duration]
+  db_query_latency:
+    description: Storage statements take much longer than usual.
+    component: orders
+    primary: [{metric: db_query_p95, service: orders, state: abnormal}]
+    corroborating:
+      - {trace: db.query}
+      - {log: SLOW_QUERY, service: orders}
+      - {metric: http_p95_latency, service: orders, state: abnormal}
+    next_checks: [inspect_transaction_time, compare_query_duration]
+  application_regression:
+    description: A recent release introduced failures in the changed service.
+    component: "*"
+    primary: [{change_within_seconds: 180, service: $self}]
+    corroborating:
+      - {metric: http_error_rate, service: $self, state: abnormal}
+      - {novel_error: true, service: $self}
+    excluded_by:
+      - {metric: dependency_error_rate, service: $self, state: abnormal}
+      - {log: POOL_WAIT_TIMEOUT, service: $self}
+      - {log: AUTHORIZATION_UNAVAILABLE, service: $self}
+      - {metric: http_error_rate, service: $self, state: normal}
+    next_checks: [review_release_diff, request_engineer_review]
+  traffic_queueing:
+    description: Arrivals exceed processing capacity and requests queue.
+    component: orders
+    primary: [{metric: queue_delay_p95, service: orders, state: abnormal}]
+    corroborating: [{metric: http_request_rate, service: orders, state: abnormal}]
+    contrary: [{metric: http_request_rate, service: orders, state: normal}]
+    next_checks: [compare_traffic_capacity]
+  telemetry_missing:
+    description: Expected metric streams stopped, so service health is unknown.
+    component: "*"
+    primary: [{stopped_stream: http_requests_total, service: $self}]
+    corroborating:
+      - {metric: http_request_rate, service: $self, state: no_data}
+      - {metric: http_p95_latency, service: $self, state: no_data}
+    next_checks: [inspect_scrape_status]
+  other_unknown:
+    description: None of the catalogued causes fits the observations.
+    component: "*"
+    primary: []
+    corroborating: []
+    next_checks: [request_engineer_review]
