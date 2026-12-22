@@ -24,6 +24,7 @@ from opspilot.incidents.manager import ConflictError
 from opspilot.investigation import InvalidCutoff
 from opspilot.jobs.queue import IdempotencyConflict, QueueFull
 from opspilot.observability import METRICS
+from opspilot.operations import StorageLow, require_space
 from opspilot.reports.review import ReviewConflict, ReviewInvalid
 from opspilot.runtime import Runtime
 from opspilot.settings import Settings
@@ -46,6 +47,7 @@ def _handlers(app: FastAPI) -> None:
     on(ConflictError, 409, "conflict")
     on(ReviewConflict, 409, "conflict")
     on(QueueFull, 429, "queue_full")
+    on(StorageLow, 503, "storage_low")
     on(InvalidCutoff, 422, "invalid_cutoff")
     on(ReviewInvalid, 422, "invalid_review")
     on(ValueError, 422, "invalid_request")
@@ -75,6 +77,11 @@ def _readiness(rt: Runtime) -> tuple[bool, dict[str, str]]:
         checks["knowledge_index"] = "ok" if rt.index.version else "not_built"
     except Exception:
         checks["knowledge_index"] = "unavailable"
+    try:
+        require_space(rt.settings.checkpoint_db.parent)
+        checks["disk"] = "ok"
+    except StorageLow:
+        checks["disk"] = "low"
     provider = getattr(rt.steps.model, "provider", None)
     if provider is None:
         checks["model"] = "disabled"

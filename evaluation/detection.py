@@ -211,6 +211,7 @@ def evaluate(split_name: str, data_root: Path, out: Path) -> dict[str, Any]:
     )
     summary: dict[str, Any] = {}
     per_run: dict[str, list[float]] = {}
+    d: Any
     for name, d in detectors.items():
         truth_flags, pred = [], []
         alerts: list[AlertSpan] = []

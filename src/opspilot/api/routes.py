@@ -15,6 +15,7 @@ from opspilot.api import schemas as x
 from opspilot.api.security import authenticate
 from opspilot.incidents.manager import ACTIVE
 from opspilot.investigation import default_cutoff
+from opspilot.operations import require_space
 from opspilot.reports.render import render_markdown
 from opspilot.reports.review import submit_review
 from opspilot.runtime import Runtime
@@ -64,7 +65,9 @@ def _need[T](row: T | None) -> T:
 def _run(s: Session, run_id: str | None) -> m.IngestionRun | None:
     if run_id:
         return _need(s.get(m.IngestionRun, run_id))
-    q = select(m.IngestionRun).where(m.IngestionRun.end_us.is_not(None))
+    q = select(m.IngestionRun).where(
+        m.IngestionRun.end_us.is_not(None), m.IngestionRun.status != "EXPIRED"
+    )
     return s.scalars(q.order_by(m.IngestionRun.created_us.desc()).limit(1)).first()
 
 
@@ -295,6 +298,7 @@ def start_investigation(
 ) -> x.InvestigationAccepted:
     with session_scope(rt.engine) as s:
         _need(s.get(m.Incident, incident_id))
+    require_space(rt.settings.checkpoint_db.parent)
     as_of = body.as_of or default_cutoff(rt.engine, incident_id)
     accepted = rt.queue.request_investigation(incident_id, as_of, body.mode, actor, key)
     with session_scope(rt.engine) as s:

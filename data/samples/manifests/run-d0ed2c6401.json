@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "run_id": "run-d0ed2c6401",
+  "environment": "local-demo",
+  "source_kind": "synthetic_lab",
+  "timezone": "UTC",
+  "files": [
+    {
+      "kind": "logs",
+      "path": "logs.jsonl",
+      "sha256": "feb265e864499e61059ae2c89addca4fce7d703e659d8135d446fbf5b5ab7059"
+    },
+    {
+      "kind": "spans",
+      "path": "spans.jsonl",
+      "sha256": "b381ada6ad3a6db29efc64e1a727fe7f04030a4cce626c0439e00afa98150046"
+    },
+    {
+      "kind": "changes",
+      "path": "changes.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "kind": "metrics",
+      "path": "metrics.parquet",
+      "sha256": "f41ab095fdb93988db3aa0b792862cbad9992032007c34794762e6062768e837"
+    }
+  ]
+}

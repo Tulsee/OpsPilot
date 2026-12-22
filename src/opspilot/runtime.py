@@ -23,15 +23,23 @@ from opspilot.ingestion.templates import LogTemplater
 from opspilot.jobs.queue import JobQueue
 from opspilot.jobs.worker import Worker
 from opspilot.knowledge.config import load_retrieval_config
-from opspilot.knowledge.embed import Embedder, SentenceTransformerEmbedder
+from opspilot.knowledge.embed import Embedder, HashEmbedder, SentenceTransformerEmbedder
 from opspilot.knowledge.index import KnowledgeIndex
 from opspilot.knowledge.rerank import CrossEncoderReranker
 from opspilot.observability import METRICS
+from opspilot.operations import require_space
 from opspilot.settings import Settings
 from opspilot.storage.db import create_db_engine, migrate
 from opspilot.telemetry.repository import TelemetryRepository
 from opspilot.tools.config import load_agent_config
 from opspilot.verification.policy import load_policy
+
+
+def _embedder(st: Settings) -> Embedder:
+    if st.embedding_model == "hash":  # offline smoke runs only, not semantic search
+        return HashEmbedder()
+    cache = st.index_dir / "embeddings"
+    return SentenceTransformerEmbedder(st.embedding_model, st.embedding_device, cache)
 
 
 class Runtime:
@@ -49,10 +57,7 @@ class Runtime:
         self.index = KnowledgeIndex(
             self.engine,
             st.index_dir,
-            embedder
-            or SentenceTransformerEmbedder(
-                st.embedding_model, st.embedding_device, st.index_dir / "embeddings"
-            ),
+            embedder or _embedder(st),
             retrieval,
             st.qdrant_url,
             CrossEncoderReranker(retrieval.rerank_model) if retrieval.rerank else None,
@@ -77,6 +82,7 @@ class Runtime:
         self.worker = Worker(self.queue, self.graph, self.index, st.knowledge_dir)
 
     def ingest(self, manifest: Path) -> IngestResult:
+        require_space(self.settings.data_root)
         templates = self.settings.model_dir / "templates.json"
         templater = LogTemplater.load(templates) if templates.exists() else None
         r = ingest_manifest(self.engine, manifest, self.settings.data_root, self.catalog, templater)
