@@ -16,6 +16,7 @@ from sqlalchemy.exc import OperationalError
 
 from opspilot.catalog import Catalog
 from opspilot.knowledge.index import KnowledgeIndex
+from opspilot.observability import METRICS
 from opspilot.schemas.evidence import EvidenceDraft
 from opspilot.storage import models as m
 from opspilot.storage.db import now_us, session_scope
@@ -143,4 +144,5 @@ class ToolRegistry:
                     elapsed_ms=round(elapsed, 2), evidence_ids=ids, error=error, created_us=now_us(),
                 )
             )  # fmt: skip
+        METRICS.tool_calls.labels(tool if tool in TOOLS else "unknown", status).inc()
         return ToolResult(tool, status, ids, error)

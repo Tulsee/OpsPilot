@@ -57,7 +57,13 @@ def evaluate(split: str, out: Path, rerank: bool = True) -> dict[str, Any]:
                 hits = index.search(q["text"], q["services"], doc["as_of"], mode, top_k=20).hits
                 ms = (time.perf_counter() - t) * 1000
                 ranked = list(dict.fromkeys(h.doc_id for h in hits))
-                row = {"variant": name, "query": q["id"], "kind": q["kind"], "ranked": ranked[:10], "ms": round(ms, 1)}
+                row = {
+                    "variant": name,
+                    "query": q["id"],
+                    "kind": q["kind"],
+                    "ranked": ranked[:10],
+                    "ms": round(ms, 1),
+                }
                 if q["relevant"]:
                     row |= {
                         "recall5": recall_at_k(ranked, q["relevant"], 5),
@@ -69,8 +75,16 @@ def evaluate(split: str, out: Path, rerank: bool = True) -> dict[str, Any]:
             scored = [r for r in mine if "recall5" in r]
             summary[name] = {
                 "queries": len(scored),
-                **{k: round(statistics.mean(r[k] for r in scored), 3) for k in ("recall5", "mrr10", "ndcg10")},
-                **{f"recall5_{kind}": round(statistics.mean(r["recall5"] for r in scored if r["kind"] == kind), 3) for kind in ("code", "paraphrase")},
+                **{
+                    k: round(statistics.mean(r[k] for r in scored), 3)
+                    for k in ("recall5", "mrr10", "ndcg10")
+                },
+                **{
+                    f"recall5_{kind}": round(
+                        statistics.mean(r["recall5"] for r in scored if r["kind"] == kind), 3
+                    )
+                    for kind in ("code", "paraphrase")
+                },
                 "p50_ms": round(percentile([r["ms"] for r in mine], 50), 1),
                 "p95_ms": round(percentile([r["ms"] for r in mine], 95), 1),
                 "no_answer_queries": len(mine) - len(scored),

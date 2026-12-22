@@ -15,7 +15,9 @@ from opspilot.knowledge.lexical import tokenize
 
 class Embedder(Protocol):
     name: str
-    dimension: int
+
+    @property
+    def dimension(self) -> int: ...
 
     def encode(self, texts: Sequence[str]) -> list[list[float]]: ...
 
@@ -56,7 +58,7 @@ class SentenceTransformerEmbedder:
         return self._model
 
     @property
-    def dimension(self) -> int:  # type: ignore[override]
+    def dimension(self) -> int:
         if self._dimension is None:
             self._dimension = len(self.encode(["dimension probe"])[0])
         return self._dimension

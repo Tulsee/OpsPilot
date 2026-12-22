@@ -91,7 +91,9 @@ def event_metrics(
 
 
 def _overlaps(f: FaultSpan, a: AlertSpan) -> bool:
-    return f.run == a.run and a.service in f.services and a.start < f.end + GRACE_S and a.end > f.start
+    return (
+        f.run == a.run and a.service in f.services and a.start < f.end + GRACE_S and a.end > f.start
+    )
 
 
 # -- feature cache ----------------------------------------------------------
@@ -115,7 +117,9 @@ def _featurise(job: tuple[str, str, str]) -> str:
     return run
 
 
-def feature_rows(runs: Sequence[str], data_root: Path, workers: int = 3) -> dict[str, list[FeatureRow]]:
+def feature_rows(
+    runs: Sequence[str], data_root: Path, workers: int = 3
+) -> dict[str, list[FeatureRow]]:
     """Feature rows per run, cached under data/processed (locally generated files only)."""
     code = hashlib.sha256()
     for mod in ("detection/features.py", "telemetry/repository.py", "detection/replay.py"):
@@ -172,14 +176,18 @@ def _alerts(detector: Any, run: str, rows: Sequence[FeatureRow], cfg: Any) -> li
     for row in rows:
         for f, start in persistence.step(row.service, detector.detect(row)):
             key = (row.service, f.signal, start.timestamp())
-            raised = spans[key].raised if key in spans else row.end.timestamp() + cfg.lateness_seconds
+            raised = (
+                spans[key].raised if key in spans else row.end.timestamp() + cfg.lateness_seconds
+            )
             spans[key] = AlertSpan(run, row.service, start.timestamp(), row.end.timestamp(), raised)
     # signals of one service in one episode count as a single deduplicated event
     merged: list[AlertSpan] = []
     for a in sorted(spans.values(), key=lambda x: (x.service, x.start)):
         last = merged[-1] if merged else None
         if last and last.service == a.service and a.start <= last.end + cfg.correlation_gap_seconds:
-            merged[-1] = AlertSpan(run, a.service, last.start, max(last.end, a.end), min(last.raised, a.raised))
+            merged[-1] = AlertSpan(
+                run, a.service, last.start, max(last.end, a.end), min(last.raised, a.raised)
+            )
         else:
             merged.append(a)
     return merged
@@ -199,9 +207,7 @@ def evaluate(split_name: str, data_root: Path, out: Path) -> dict[str, Any]:
     rows, truths = feature_rows(runs, data_root), {r: truth_for(r, data_root) for r in runs}
     faults = [f for r in runs for f in faults_of(truths[r])]
     healthy_hours = sum(
-        len(rows[r]) * cfg.window_seconds / 3600
-        for r in runs
-        if truths[r]["causes"] == ["normal"]
+        len(rows[r]) * cfg.window_seconds / 3600 for r in runs if truths[r]["causes"] == ["normal"]
     )
     summary: dict[str, Any] = {}
     per_run: dict[str, list[float]] = {}
@@ -240,7 +246,12 @@ def evaluate(split_name: str, data_root: Path, out: Path) -> dict[str, Any]:
     base = per_run["D1_rules"]
     for name in list(detectors)[1:]:
         summary[name]["event_recall_minus_rules"] = paired_bootstrap(per_run[name], base)
-    doc = {"split": split_name, "runs": len(runs), "healthy_service_hours": round(healthy_hours, 2), "detectors": summary}
+    doc = {
+        "split": split_name,
+        "runs": len(runs),
+        "healthy_service_hours": round(healthy_hours, 2),
+        "detectors": summary,
+    }
     out.mkdir(parents=True, exist_ok=True)
     (out / f"detection_{split_name}.json").write_text(json.dumps(doc, indent=2), encoding="utf-8")
     return doc

@@ -1,6 +1,6 @@
 import pytest
-from evaluation.detection import AlertSpan, FaultSpan, event_metrics, window_counts
 
+from evaluation.detection import AlertSpan, FaultSpan, event_metrics, window_counts
 from evaluation.metrics import (
     ndcg_at_k,
     paired_bootstrap,
