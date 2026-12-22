@@ -7,18 +7,22 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
+from sqlalchemy.orm import Session
 
 from opspilot.agent.state import InvestigationState
 from opspilot.catalog import Catalog
-from opspilot.investigation import add_event
+from opspilot.investigation import add_event, add_investigation
+from opspilot.jobs.queue import JobQueue
 from opspilot.knowledge.index import KnowledgeIndex
+from opspilot.observability import METRICS
 from opspilot.reports.build import build_payload
 from opspilot.schemas.evidence import EvidenceRecord
 from opspilot.schemas.reports import Hypothesis, Verification
 from opspilot.storage import models as m
 from opspilot.storage.db import now_us, session_scope
 from opspilot.telemetry.repository import Signal, TelemetryRepository
+from opspilot.timeutil import from_us, parse_iso
 from opspilot.tools.config import AgentConfig
 from opspilot.tools.ledger import EvidenceLedger
 from opspilot.tools.registry import BudgetExceeded, ToolRegistry
@@ -49,20 +53,22 @@ class InvestigationSteps:
         index: KnowledgeIndex | None,
         cfg: AgentConfig,
         policy: EvidencePolicy,
-        planner: Any,
+        model: Any,
         max_tool_calls: int = 12,
         max_rounds: int = 2,
         deadline_seconds: float = 180,
         use_retrieval: bool = True,
+        max_model_calls: int = 5,
     ) -> None:
         self.engine, self.catalog, self.cfg, self.policy = engine, catalog, cfg, policy
-        self.model = planner  # None selects the deterministic playbook
+        self.model = model  # None selects the deterministic playbook
         self.registry = ToolRegistry(
             engine, TelemetryRepository(engine), catalog, index, cfg, max_tool_calls
         )
         self.verifier = Verifier(policy)
+        self._running: dict[str, float] = {}  # start time of the step in progress
         self.max_rounds, self.deadline_seconds = max_rounds, deadline_seconds
-        self.use_retrieval = use_retrieval
+        self.use_retrieval, self.max_model_calls = use_retrieval, max_model_calls
 
     # -- durable bookkeeping ------------------------------------------------
 
@@ -79,13 +85,16 @@ class InvestigationSteps:
                     raise Cancelled(inv_id)
                 inv.stage = stage
                 add_event(s, inv_id, stage, message)
-            started = time.monotonic()
+            started = time.perf_counter()
+            self._running[inv_id] = started
             try:
                 return fn(state)
             finally:
+                self._running.pop(inv_id, None)
+                METRICS.steps.labels(stage).observe(time.perf_counter() - started)
                 with session_scope(self.engine) as s:
                     inv = s.get_one(m.Investigation, inv_id)
-                    inv.compute_ms += int((time.monotonic() - started) * 1000)
+                    inv.compute_ms += int((time.perf_counter() - started) * 1000)
 
         return run
 
@@ -93,10 +102,27 @@ class InvestigationSteps:
         """Budget left. Stored durably, so a restart cannot reset it."""
         with session_scope(self.engine) as s:
             used = s.get_one(m.Investigation, investigation_id).compute_ms
-        return self.deadline_seconds - used / 1000
+        started = self._running.get(investigation_id)
+        current = time.perf_counter() - started if started is not None else 0.0
+        return self.deadline_seconds - used / 1000 - current
 
     def _scope(self, state: InvestigationState) -> InvestigationScope:
         return InvestigationScope.model_validate(state["scope"])
+
+    def _uses_model(self, state: InvestigationState) -> bool:
+        if self.model is None:
+            return False
+        with session_scope(self.engine) as s:
+            return s.get_one(m.Investigation, state["investigation_id"]).mode == "agentic"
+
+    def spend_model_call(self, investigation_id: str) -> bool:
+        """Reserve one model call before it is made; failed calls and repairs count too."""
+        with session_scope(self.engine) as s:
+            inv = s.get_one(m.Investigation, investigation_id)
+            if inv.llm_calls_used >= self.max_model_calls:
+                return False
+            inv.llm_calls_used += 1
+            return True
 
     def _evidence(self, state: InvestigationState) -> list[EvidenceRecord]:
         return EvidenceLedger(self.engine, state["investigation_id"]).all()
@@ -175,7 +201,7 @@ class InvestigationSteps:
         scope, round_ = self._scope(state), state["rounds"]
         calls: list[dict[str, Any]] | None = None
         stopped = False
-        if self.model is not None:
+        if self._uses_model(state):
             calls, stopped = self.model.plan(
                 scope, self._evidence(state), round_, state["warnings"]
             )
@@ -199,7 +225,7 @@ class InvestigationSteps:
     def hypothesize(self, state: InvestigationState) -> InvestigationState:
         scope, evidence = self._scope(state), self._evidence(state)
         proposed: list[Hypothesis] | None = None
-        if self.model is not None:
+        if self._uses_model(state):
             proposed = self.model.hypothesize(scope, evidence, state["warnings"])
         origin = "model"
         if proposed is None:
@@ -214,6 +240,9 @@ class InvestigationSteps:
             self._scope(state), [Hypothesis.model_validate(h) for h in state["hypotheses"]],
             self._evidence(state), state["hypothesis_origin"],
         )  # fmt: skip
+        for f in result.findings:
+            for issue in f.issues:
+                METRICS.evidence_issues.labels(issue.split(":")[0]).inc()
         return {"verification": result.model_dump(), "disposition": result.disposition}
 
     def wants_more(self, state: InvestigationState) -> bool:
@@ -240,8 +269,8 @@ class InvestigationSteps:
                     state["warnings"],
                     {
                         "agent_config": self.cfg.version,
-                        "model": self.model.name if self.model else None,
-                        "prompt_sha256": self.model.prompt_digest if self.model else None,
+                        "model": self.model.name if inv.llm_calls_used else None,
+                        "prompt_sha256": self.model.prompt_digest if inv.llm_calls_used else None,
                         "hypotheses_from": state["hypothesis_origin"],
                         "tool_calls": inv.tool_calls_used,
                         "model_calls": inv.llm_calls_used,
@@ -257,6 +286,37 @@ class InvestigationSteps:
                 )  # fmt: skip
             inv.disposition, inv.warnings = state["disposition"], list(state["warnings"])
         return {"draft_report_id": report_id}
+
+    def finalize(self, state: InvestigationState) -> InvestigationState:
+        """Apply a stored review. Safe to repeat after a crash."""
+        review, inv_id = state["review"], state["investigation_id"]
+        with session_scope(self.engine) as s:
+            original = s.get_one(m.Report, review["report_id"])
+            decision = review["decision"]
+            if decision == "approve":
+                original.status = "approved"
+            elif decision == "edit":
+                original.status = "superseded"
+                s.get_one(m.Report, review["final_report_id"]).status = "approved"
+            elif decision == "reject":
+                original.status = "rejected"
+            else:
+                original.status = "superseded"
+                self._follow_up(s, inv_id, review)
+        return {"disposition": state["disposition"]}
+
+    def _follow_up(self, s: Session, inv_id: str, review: dict[str, Any]) -> None:
+        """A new bounded run with its own budget; the first assessment is preserved."""
+        if s.scalar(select(m.Investigation).where(m.Investigation.parent_id == inv_id)):
+            return
+        parent = s.get_one(m.Investigation, inv_id)
+        as_of = parse_iso(review["as_of"]) if review["as_of"] else from_us(parent.as_of_us)
+        child = add_investigation(
+            s, parent.incident_id, as_of, parent.mode, self.cfg, review["reviewer"], inv_id
+        )
+        JobQueue(self.engine, self.cfg).enqueue(
+            s, "investigate", f"follow-up:{review['review_id']}", review, child
+        )
 
     # -- deterministic orchestration ----------------------------------------
 
