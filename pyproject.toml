@@ -38,6 +38,7 @@ torch = { index = "pytorch-cpu" }
 
 [tool.ruff]
 line-length = 100
+src = ["src", "."]
 target-version = "py312"
 extend-exclude = ["AI_Project_Implementation_Plans", "*.md"]
 

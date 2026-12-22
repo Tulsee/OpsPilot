@@ -1,0 +1,35 @@
+# Synthetic-lab settings, calibrated on train/dev sessions. Not production SLOs.
+version: "1"
+window_seconds: 60
+lateness_seconds: 15
+min_requests: 20
+min_coverage: 0.5
+persistence_windows: 2
+recovery_windows: 3
+correlation_gap_seconds: 120
+reopen_gap_seconds: 600
+max_freshness_seconds: 45
+rules:
+  # breach = value > absolute AND value > ratio * healthy reference
+  - {signal: high_error_rate, feature: error_rate, absolute: 0.05, ratio: 0, high: 0.4}
+  - {signal: high_latency, feature: p95_ms, absolute: 500, ratio: 2, high: 2000}
+  - {signal: dependency_slow, feature: dependency_p95_ms, absolute: 500, ratio: 2, high: 2000}
+  - {signal: dependency_errors, feature: dependency_error_rate, absolute: 0.05, ratio: 0, high: 0.4}
+  - {signal: pool_wait_high, feature: pool_wait_p95_ms, absolute: 200, ratio: 5, high: 1500}
+healthy_reference:   # medians over healthy training windows
+  gateway: {p95_ms: 145, dependency_p95_ms: 140}
+  orders: {p95_ms: 140, dependency_p95_ms: 85, pool_wait_p95_ms: 10}
+  payments: {p95_ms: 80}
+robust:
+  z_threshold: 8.0
+  # signal -> feature, minimum scale used when MAD is (near) zero, in the feature's own unit
+  features:
+    high_error_rate: {feature: error_rate, min_scale: 0.01}
+    high_latency: {feature: p95_ms, min_scale: 20}
+    dependency_slow: {feature: dependency_p95_ms, min_scale: 20}
+    pool_wait_high: {feature: pool_wait_p95_ms, min_scale: 10}
+isolation_forest:
+  n_estimators: 100
+  dev_quantile: 0.99
+  features: [error_rate, p95_ms, dependency_p95_ms, pool_wait_p95_ms, query_p95_ms,
+             queue_p95_ms, error_template_count, requests_per_second]

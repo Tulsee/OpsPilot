@@ -1,3 +1,5 @@
+import os
+import pickle
 import shutil
 from pathlib import Path
 
@@ -6,9 +8,12 @@ import pytest
 from lab.export import write_session
 from lab.runner import simulate_session
 from opspilot.catalog import load_catalog
+from opspilot.detection.replay import build_features
+from opspilot.ingestion.pipeline import ingest_manifest
 from opspilot.storage.db import create_db_engine, migrate
+from opspilot.telemetry.repository import TelemetryRepository
 
-SHORT = {"warmup_s": 420, "fault_s": 240, "cooldown_s": 120}
+SHORT = {"warmup_s": 300, "fault_s": 240, "cooldown_s": 300}
 
 
 @pytest.fixture(scope="session")
@@ -50,3 +55,54 @@ def sessions(tmp_path_factory):
         return cache[scenario, seed]
 
     return get
+
+
+@pytest.fixture(scope="session")
+def prepared(tmp_path_factory, template_db, catalog, sessions):
+    """Ingest and featurise each scenario once, shared by all xdist workers.
+
+    Returns (session, database file, feature rows). Tests copy the file, never write to it.
+    """
+    base = tmp_path_factory.getbasetemp()
+    shared = (base.parent if os.environ.get("PYTEST_XDIST_WORKER") else base) / "prepared"
+    shared.mkdir(exist_ok=True)
+
+    def get(scenario):
+        final = shared / scenario
+        if not final.exists():
+            work = tmp_path_factory.mktemp("prep")
+            s, manifest, root = sessions(scenario)
+            db = work / "run.db"
+            shutil.copy(template_db, db)
+            engine = create_db_engine(f"sqlite:///{db.as_posix()}")
+            ingest_manifest(engine, manifest, root, catalog)
+            rows = build_features(TelemetryRepository(engine), catalog, s.run_id)
+            with engine.connect() as c:
+                c.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)")
+            engine.dispose()
+            (work / "meta.pickle").write_bytes(pickle.dumps((s, rows)))
+            try:
+                work.rename(final)
+            except OSError:  # another worker finished first with identical content
+                pass
+        s, rows = pickle.loads((final / "meta.pickle").read_bytes())  # noqa: S301
+        return s, final / "run.db", rows
+
+    return get
+
+
+@pytest.fixture
+def lab_db(prepared, tmp_path):
+    """Private copy of a prepared scenario database: (engine, session, feature rows)."""
+    engines = []
+
+    def get(scenario):
+        s, db, rows = prepared(scenario)
+        target = tmp_path / f"{scenario}.db"
+        shutil.copy(db, target)
+        engines.append(create_db_engine(f"sqlite:///{target.as_posix()}"))
+        return engines[-1], s, rows
+
+    yield get
+    for e in engines:
+        e.dispose()
