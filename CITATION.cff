@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: If you use this software or its benchmark, please cite it.
+title: "OpsPilot: local-first, evidence-grounded incident investigation"
+type: software
+authors:
+  - name: OpsPilot contributors
+version: 0.1.0
+license: MIT
