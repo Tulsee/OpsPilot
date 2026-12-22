@@ -7,7 +7,7 @@ SECRETS = [
     "Authorization: Bearer abcDEF123.tok-en_x",
     "password=hunter2-not-real",
     "api_key: 'sk-test-000000000000000000'",
-    "AKIAABCDEFGHIJKLMNOP",
+    "AKIA" + "ABCDEFGHIJKLMNOP",
     "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
     "contact jane.doe@example.com now",
     "GET /orders?token=zzz&user=1",
