@@ -1,0 +1,66 @@
+[project]
+name = "opspilot"
+version = "0.1.0"
+description = "Local-first, evidence-grounded incident investigation"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+dependencies = [
+  "fastapi", "uvicorn", "pydantic>=2", "pydantic-settings", "httpx",
+  "sqlalchemy>=2", "alembic", "numpy", "pandas", "pyarrow", "scikit-learn",
+  "joblib", "qdrant-client", "rank-bm25", "pyyaml", "langgraph",
+  "langgraph-checkpoint-sqlite", "ollama", "prometheus-client",
+  "opentelemetry-api", "opentelemetry-sdk",
+  "opentelemetry-instrumentation-fastapi", "opentelemetry-instrumentation-httpx",
+  "drain3", "psutil",
+]
+
+[project.optional-dependencies]
+dense = ["sentence-transformers", "torch"]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "pytest-xdist", "ruff", "mypy", "types-PyYAML"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/opspilot"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["AI_Project_Implementation_Plans"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["B008", "S311"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+files = ["src/opspilot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+  "llm: needs a running local Ollama model",
+  "live: needs live network services",
+  "benchmark: slow resource measurement",
+]
