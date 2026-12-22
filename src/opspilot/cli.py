@@ -23,6 +23,13 @@ def _runtime(st: Settings) -> Any:
     return Runtime(st)
 
 
+def _use_checkout() -> None:
+    """The lab and evaluation packages live in the repository, not in the installed package."""
+    if not Path("lab/runner.py").is_file():
+        raise OperationError("run this command from the root of the OpsPilot repository")
+    sys.path.insert(0, str(Path.cwd()))
+
+
 def _emit(value: Any) -> None:
     print(json.dumps(value, indent=2, default=str))
 
@@ -157,6 +164,7 @@ def _run_investigation(rt: Any, incident_id: str, mode: str, as_of: str | None =
 
 def _demo(st: Settings, a: argparse.Namespace) -> int:
     """Record a clear and an ambiguous incident, detect both, then investigate them."""
+    _use_checkout()
     from lab.export import write_session
     from lab.runner import simulate_session
 
@@ -181,6 +189,7 @@ def _demo(st: Settings, a: argparse.Namespace) -> int:
 
 
 def _train(st: Settings, _: argparse.Namespace) -> int:
+    _use_checkout()
     from evaluation.detection import train
 
     _robust, forest = train(st.data_root, st.model_dir)
@@ -189,6 +198,7 @@ def _train(st: Settings, _: argparse.Namespace) -> int:
 
 
 def _evaluate(st: Settings, a: argparse.Namespace) -> int:
+    _use_checkout()
     from evaluation.run import run_experiments
 
     return run_experiments(a.config, a.split, a.limit)

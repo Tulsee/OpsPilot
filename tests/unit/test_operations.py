@@ -1,6 +1,9 @@
 import json
 import shutil
 import sqlite3
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select, update
@@ -107,3 +110,10 @@ def test_cli_errors_are_actionable(env, capsys):
     assert main(["ingest", "--manifest", "missing.json"]) == 2
     assert main(["doctor"]) in (0, 1)
     assert "database" in capsys.readouterr().out
+
+
+def test_installed_command_finds_the_lab(env):
+    exe = Path(sys.executable).parent / "opspilot"
+    r = subprocess.run([exe, "demo", "--scenario", "S00"], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-500:]
+    assert "incidents none" in r.stdout
