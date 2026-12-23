@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Guide and ready-made files for connecting a Node.js or FastAPI project.
+- Failing calls to services outside the catalog, such as a payment provider, are now part of an investigation.
+- Guide and ready-made files for connecting a Node.js or FastAPI project. One file measures all requests, database
+  queries and outgoing calls without changes to the code.
 - The API page at `/docs` works again: its files are now part of the frontend build instead of coming from a CDN.
   `/redoc` is gone.
 

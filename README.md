@@ -63,7 +63,7 @@ For live metrics from Prometheus, see [operations](docs/operations.md#live-metri
 ## Use it with your own project
 
 [Connect your own project](docs/connect-your-project.md) explains the setup for Node.js (Express, NestJS, Next.js) and
-FastAPI, with files to copy.
+FastAPI. One file measures all requests, database queries and outgoing calls without changes to your code.
 
 ## Investigate and review
 

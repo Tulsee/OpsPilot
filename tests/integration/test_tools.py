@@ -187,3 +187,15 @@ def test_every_planned_tool_exists_and_none_can_write():
         "compare_signals", "get_data_quality",
     }  # fmt: skip
     assert Signal.LATENCY_P50 not in AGENT.signals
+
+
+def test_errors_of_an_outside_service_are_compared_without_a_catalogued_dependency(world, catalog):
+    _, scope, reg, ledger = world("S02")  # payments fails, orders calls it
+    alone = [x.model_copy(update={"dependencies": []}) for x in catalog.services]
+    reg.catalog = catalog.model_copy(update={"services": alone})
+    metrics = ["http_error_rate", "dependency_error_rate"]
+    r = reg.execute(scope, "compare_signals", {"service": "orders", "metrics": metrics}, "check")
+    states = {e.facts["metric"]: e.facts["state"] for e in facts(ledger, r)}
+    assert states == {"http_error_rate": "abnormal", "dependency_error_rate": "abnormal"}
+    r = reg.execute(scope, "compare_signals", {"service": "payments", "metrics": metrics}, "check")
+    assert [e.facts["metric"] for e in facts(ledger, r)] == ["http_error_rate"]

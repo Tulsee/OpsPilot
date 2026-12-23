@@ -5,7 +5,7 @@ scrape_configs:
   - job_name: my-app
     # authorization: {credentials: "the value of METRICS_TOKEN"}   # only if you set METRICS_TOKEN
     static_configs:
-      - targets: ["host.docker.internal:3001"]   # port of your Node.js service
+      - targets: ["host.docker.internal:9464"]   # METRICS_PORT of your Node.js service
         labels: {service: api}                   # must equal the id in services.yaml
       - targets: ["host.docker.internal:8001"]   # port of your FastAPI service
         labels: {service: pricing}

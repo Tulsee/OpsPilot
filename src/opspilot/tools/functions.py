@@ -90,9 +90,11 @@ class ToolContext:
         from opspilot.telemetry.repository import SIGNALS
 
         metric = SIGNALS[signal].metric
+        expected = self.catalog.service(service).expected_metrics
         if metric == "dependency_requests_total":
-            return bool(self.catalog.dependencies(service))
-        return metric in self.catalog.service(service).expected_metrics
+            # exported together with the call time, also for services outside the catalog
+            return "dependency_request_duration_seconds" in expected
+        return metric in expected
 
 
 def _compare(ctx: ToolContext, service: str, signal: Signal, start: Any, end: Any) -> EvidenceDraft:

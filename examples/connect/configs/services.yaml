@@ -8,8 +8,8 @@ services:
     criticality: high        # low, medium or high
     dependencies: [pricing]  # other ids in this file that this service calls
     # List only what the service really exports. A listed metric that never appears counts as missing.
-    expected_metrics: [http_requests_total, http_request_duration_seconds,
-                       dependency_request_duration_seconds, db_query_duration_seconds]
+    expected_metrics: [http_requests_total, http_request_duration_seconds, db_query_duration_seconds,
+                       db_pool_wait_seconds, dependency_request_duration_seconds]
   - id: pricing
     owner: me
     criticality: medium
