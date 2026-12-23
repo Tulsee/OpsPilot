@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Guide and ready-made files for connecting a Node.js or FastAPI project.
 - The API page at `/docs` works again: its files are now part of the frontend build instead of coming from a CDN.
   `/redoc` is gone.
 

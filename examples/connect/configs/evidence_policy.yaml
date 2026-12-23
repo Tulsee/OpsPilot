@@ -1,0 +1,51 @@
+# The causes OpsPilot may report, and what must be observed for each. $self is the affected service.
+version: "my-app-1"
+next_checks:
+  read_error_logs: Read the service's error log for the incident window.
+  find_slow_endpoint: Find which endpoint became slow and what it waits for.
+  check_dependency: Check the status, logs and limits of the service being called.
+  inspect_queries: Look for slow or new queries, missing indexes and long transactions.
+  inspect_scrape_status: Check that the service and Prometheus are running.
+  collect_missing_signal: Collect the missing measurements listed in this report, then investigate again.
+  request_engineer_review: Ask an engineer to review the cited evidence.
+causes:
+  dependency_errors:
+    description: Calls to another service fail, and the caller returns errors.
+    component: "*"
+    primary: [{metric: dependency_error_rate, service: $self, state: abnormal}]
+    corroborating: [{metric: http_error_rate, service: $self, state: abnormal}]
+    next_checks: [check_dependency]
+  dependency_slow:
+    description: Another service answers slowly, and the caller waits for it.
+    component: "*"
+    primary: [{metric: dependency_p95_latency, service: $self, state: abnormal}]
+    corroborating: [{metric: http_p95_latency, service: $self, state: abnormal}]
+    next_checks: [check_dependency]
+  slow_queries:
+    description: Database queries take longer than usual.
+    component: "*"
+    primary: [{metric: db_query_p95, service: $self, state: abnormal}]
+    corroborating: [{metric: http_p95_latency, service: $self, state: abnormal}]
+    next_checks: [inspect_queries]
+  service_errors:
+    description: The service itself returns errors.
+    component: "*"
+    primary: [{metric: http_error_rate, service: $self, state: abnormal}]
+    corroborating: []
+    excluded_by: [{metric: dependency_error_rate, service: $self, state: abnormal}]
+    next_checks: [read_error_logs]
+  service_slow:
+    description: The service is slow, and neither queries nor other services explain it.
+    component: "*"
+    primary: [{metric: http_p95_latency, service: $self, state: abnormal}]
+    corroborating: []
+    excluded_by:
+      - {metric: dependency_p95_latency, service: $self, state: abnormal}
+      - {metric: db_query_p95, service: $self, state: abnormal}
+    next_checks: [find_slow_endpoint]
+  telemetry_missing:
+    description: Measurements stopped, so the health of the service is unknown.
+    component: "*"
+    primary: [{stopped_stream: http_requests_total, service: $self}]
+    corroborating: []
+    next_checks: [inspect_scrape_status]

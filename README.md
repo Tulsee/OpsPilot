@@ -60,6 +60,11 @@ lists all eleven scenarios and the live services.
 
 For live metrics from Prometheus, see [operations](docs/operations.md#live-metrics).
 
+## Use it with your own project
+
+[Connect your own project](docs/connect-your-project.md) explains the setup for Node.js (Express, NestJS, Next.js) and
+FastAPI, with files to copy.
+
 ## Investigate and review
 
 In the dashboard open an incident and choose **Investigate**. From a terminal:

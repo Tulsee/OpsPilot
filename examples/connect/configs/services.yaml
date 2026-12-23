@@ -1,0 +1,17 @@
+# Your services. Each id must equal the `service` label in prometheus.yml.
+topology_version: "1"
+valid_from: 2026-01-01T00:00:00Z
+environment: my-app          # lower case letters, digits, - and _
+services:
+  - id: api
+    owner: me
+    criticality: high        # low, medium or high
+    dependencies: [pricing]  # other ids in this file that this service calls
+    # List only what the service really exports. A listed metric that never appears counts as missing.
+    expected_metrics: [http_requests_total, http_request_duration_seconds,
+                       dependency_request_duration_seconds, db_query_duration_seconds]
+  - id: pricing
+    owner: me
+    criticality: medium
+    dependencies: []
+    expected_metrics: [http_requests_total, http_request_duration_seconds]

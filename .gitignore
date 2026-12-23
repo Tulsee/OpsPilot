@@ -20,3 +20,5 @@ data/truth/
 node_modules/
 frontend/dist/
 data/manifests/
+# settings for your own projects, see docs/connect-your-project.md
+/configs-*/
