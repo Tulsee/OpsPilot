@@ -69,6 +69,14 @@ await page.goto(`${base}/evaluation`);
 await page.getByRole("heading", { name: "Evaluation" }).waitFor();
 await page.waitForTimeout(400);
 await shot("7-evaluation");
+await page.goto(`${base}/docs`);
+await page.getByRole("heading", { name: /^OpsPilot/ }).waitFor();
+const ready = page.locator(".opblock", { hasText: "/health/ready" });
+await ready.getByRole("button").first().click();
+await ready.getByRole("button", { name: "Try it out" }).click();
+await ready.getByRole("button", { name: "Execute", exact: true }).click();
+await ready.locator(".live-responses-table").getByText('"ready"').first().waitFor();
+await shot("10-api-docs");
 await browser.close();
 if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
 console.log("operator workflow completed");

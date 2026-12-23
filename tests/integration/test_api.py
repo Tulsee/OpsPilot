@@ -1,5 +1,8 @@
+import re
+import shutil
 import time
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -309,3 +312,19 @@ def test_live_services_turn_stale_when_the_source_stops(make, catalog):
     now = client.get(f"{V1}/services").json()
     assert {i["health"] for i in now["items"]} == {"stale"}
     assert now["items"][0]["headline"][0]["value"] is None
+
+
+def test_api_docs_page_loads_nothing_that_the_security_policy_blocks(make, tmp_path):
+    dist = tmp_path / "dist"
+    source = Path("frontend/public/assets/api-docs")
+    shutil.copytree(source, dist / "assets" / "api-docs")
+    (dist / "index.html").write_text("<title>app</title>")
+    c, _, _ = make(frontend_dir=dist)
+    page = c.get("/docs")
+    assert page.status_code == 200
+    assert "script-src" not in page.headers["content-security-policy"]  # default-src 'self' applies
+    links = re.findall(r'(?:src|href)="([^"]+)"', page.text)
+    assert links and all(x.startswith("/assets/api-docs/") for x in links)
+    assert not re.search(r"<script(?![^>]*\bsrc=)", page.text)
+    assert "/openapi.json" in c.get("/assets/api-docs/start.js").text
+    assert "cdn." not in c.get("/redoc").text

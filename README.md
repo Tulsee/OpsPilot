@@ -49,7 +49,7 @@ uv run opspilot demo
 uv run opspilot serve
 ```
 
-Open http://127.0.0.1:8000. The first run downloads a 90 MB embedding model. Without `--extra dense` search is
+Open http://127.0.0.1:8000, or http://127.0.0.1:8000/docs to try the API. The first run downloads a 90 MB embedding model. Without `--extra dense` search is
 lexical only and no download happens. `uv run opspilot doctor` shows what is missing.
 
 ## Reproduce a lab incident

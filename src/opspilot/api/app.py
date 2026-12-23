@@ -110,7 +110,7 @@ def create_app(
         rt.close()
 
     app = FastAPI(
-        title="OpsPilot", version="1.0.0", lifespan=lifespan,
+        title="OpsPilot", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None,
         description="Read-only incident investigation. No endpoint can change an operated system.",
     )  # fmt: skip
     app.state.settings = st
@@ -151,6 +151,11 @@ def create_app(
     dist = st.frontend_dir.resolve()
     if (dist / "index.html").is_file():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        # FastAPI's own page loads scripts from a CDN, which the security policy blocks
+        @app.get("/docs", include_in_schema=False)
+        def docs() -> FileResponse:
+            return FileResponse(dist / "assets" / "api-docs" / "index.html")
 
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str) -> FileResponse:
