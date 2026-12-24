@@ -42,6 +42,8 @@ Offset = Annotated[int, Query(ge=0)]
 FINISHED = ("AWAITING_REVIEW", "COMPLETED", "FAILED", "CANCELLED")
 STEPS = (15, 30, 60, 120, 300, 600)
 MAX_POINTS = 120
+MAX_ENDPOINTS = 20
+ENDPOINT_WINDOW = timedelta(hours=1)
 
 
 def get_runtime(request: Request) -> Runtime:
@@ -284,6 +286,33 @@ def incident_detail(rt: Rt, _: Actor, incident_id: str) -> x.IncidentDetail:
             for e in history if e.kind == "cause_confirmed"
         ],
         cause_options=[*rt.policy.causes],
+    )  # fmt: skip
+
+
+@router.get("/incidents/{incident_id}/endpoints")
+def incident_endpoints(rt: Rt, _: Actor, incident_id: str) -> x.EndpointsOut:
+    """Failing and slow endpoints of the affected services, over at most the last hour."""
+    with session_scope(rt.engine) as s:
+        inc = _need(s.get(m.Incident, incident_id))
+    end = from_us(inc.last_seen_us)
+    start = max(from_us(inc.start_us), end - ENDPOINT_WINDOW)
+    bounds = rt.repo.run_bounds(inc.run_id)
+    as_of = bounds[1] if bounds else end
+    scope = TelemetryScope(run_id=inc.run_id, environment=inc.environment, as_of=as_of)
+    slow_ms = next((r.absolute for r in rt.detection.rules if r.feature == "p95_ms"), None)
+    found = [(sv, e) for sv in inc.services for e in rt.repo.endpoints(scope, sv, start, end)]
+    bad = [
+        x.EndpointOut(
+            service=sv, route=e.route, requests=e.requests, errors=e.errors,
+            error_rate=round(e.errors / max(1, e.requests), 4), p95_ms=e.p95_ms,
+        )
+        for sv, e in found
+        if e.errors > 0 or (slow_ms is not None and (e.p95_ms or 0) > slow_ms)
+    ]  # fmt: skip
+    bad.sort(key=lambda e: (-e.errors, -(e.p95_ms or 0), e.service, e.route))
+    return x.EndpointsOut(
+        start=start, end=end, slow_ms=slow_ms, measured=len(found),
+        hidden=max(0, len(bad) - MAX_ENDPOINTS), items=bad[:MAX_ENDPOINTS],
     )  # fmt: skip
 
 

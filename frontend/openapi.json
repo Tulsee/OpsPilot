@@ -747,6 +747,96 @@
     }
    }
   },
+  "/api/v1/incidents/{incident_id}/endpoints": {
+   "get": {
+    "summary": "Incident Endpoints",
+    "description": "Failing and slow endpoints of the affected services, over at most the last hour.",
+    "operationId": "incident_endpoints_api_v1_incidents__incident_id__endpoints_get",
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EndpointsOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    }
+   }
+  },
   "/api/v1/incidents/{incident_id}/acknowledge": {
    "post": {
     "summary": "Acknowledge",
@@ -2923,6 +3013,102 @@
      "items"
     ],
     "title": "DocumentsOut"
+   },
+   "EndpointOut": {
+    "properties": {
+     "service": {
+      "type": "string",
+      "title": "Service"
+     },
+     "route": {
+      "type": "string",
+      "title": "Route"
+     },
+     "requests": {
+      "type": "integer",
+      "title": "Requests"
+     },
+     "errors": {
+      "type": "integer",
+      "title": "Errors"
+     },
+     "error_rate": {
+      "type": "number",
+      "title": "Error Rate"
+     },
+     "p95_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P95 Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "service",
+     "route",
+     "requests",
+     "errors",
+     "error_rate",
+     "p95_ms"
+    ],
+    "title": "EndpointOut"
+   },
+   "EndpointsOut": {
+    "properties": {
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End"
+     },
+     "slow_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Slow Ms"
+     },
+     "measured": {
+      "type": "integer",
+      "title": "Measured"
+     },
+     "hidden": {
+      "type": "integer",
+      "title": "Hidden"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EndpointOut"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "start",
+     "end",
+     "slow_ms",
+     "measured",
+     "hidden",
+     "items"
+    ],
+    "title": "EndpointsOut",
+    "description": "Failing endpoints first, then slow ones. Healthy endpoints are only counted."
    },
    "ErrorBody": {
     "properties": {

@@ -352,7 +352,8 @@ These were simple, strong faults in small programs. Real problems are less clear
 
 - **Errors, slowness and missing measurements** are what it detects. Wrong results with status 200, crashes of
   background jobs and browser errors are invisible to it.
-- **It names a service and a kind of cause, not a line of code.** Live mode reads measurements only, not logs or traces.
+- **It names a service, its failing and slow endpoints, and a kind of cause, not a line of code.** The endpoints are on the
+  incident page and cover at most the last hour of the incident. "Slow" uses the `high_latency` limit in `detection.yaml`. Live mode reads measurements only, not logs or traces.
   A cause seen in one signal alone is reported as *plausible* with the verdict *insufficient evidence*. Measured queries and
   calls give it the second signal it needs.
 - **It shows that requests fail, not the error text.** Keep your logs or an error tracker for messages and stack traces.

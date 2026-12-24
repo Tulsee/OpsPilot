@@ -141,3 +141,59 @@ def test_quality_log_trace_and_change_queries_on_lab_data(engine, catalog, sessi
     assert isinstance(repo.changes(sc, "orders", a, b), list)
     series = repo.series(sc, "payments", Signal.LATENCY_P95, a, b, step_seconds=60)
     assert len(series) in (3, 4)
+
+
+def requests(route, status, points):
+    return [{"t": t, "value": v, "labels": {"route": route, "status": status}} for t, v in points]
+
+
+def test_endpoints_count_requests_and_errors_per_route(engine, repo):
+    add(
+        engine,
+        requests("/a", "200", [(0, 100), (15, 110), (30, 120)])
+        + requests("/a", "404", [(0, 5), (15, 6), (30, 7)])
+        # The first error creates the series, so its first sample already holds errors.
+        + requests("/a", "500", [(15, 3), (30, 4)])
+        # A restart sets the counter back to zero.
+        + requests("/b", "200", [(0, 50), (15, 2), (30, 5)])
+        + requests("/idle", "200", [(0, 9), (15, 9), (30, 9)]),
+    )
+    found = {
+        e.route: (e.requests, e.errors) for e in repo.endpoints(scope(), "orders", at(0), at(30))
+    }
+    assert found == {"/a": (26, 4), "/b": (5, 0)}
+
+
+def test_endpoints_do_not_count_what_happened_before_the_window(engine, repo):
+    add(
+        engine,
+        requests("/a", "500", [(0, 40), (15, 41), (30, 42), (45, 90)])
+        + requests("/a", "200", [(0, 1), (15, 1), (30, 1), (45, 1)]),
+    )
+    assert [e.errors for e in repo.endpoints(scope(), "orders", at(15), at(30))] == [1]
+    # When recording starts inside the window, the first totals are history, not new requests.
+    assert [e.errors for e in repo.endpoints(scope(), "orders", at(-60), at(30))] == [2]
+
+
+def test_endpoints_measure_response_time_per_route(engine, repo):
+    def histogram(route, buckets):
+        return [
+            {"t": t, "value": v * i, "metric": "http_request_duration_seconds", "bucket_le": le,
+             "statistic": "bucket" if le else "count", "labels": {"route": route}}
+            for i, t in enumerate((0, 15)) for le, v in buckets
+        ]  # fmt: skip
+
+    add(
+        engine,
+        requests("/slow", "200", [(0, 0), (15, 100)])
+        + requests("/fast", "200", [(0, 0), (15, 100)])
+        + histogram("/slow", [(0.1, 0), (1.0, 100), (None, 100)])
+        + histogram("/fast", [(0.1, 100), (1.0, 100), (None, 100)]),
+    )
+    found = {e.route: e.p95_ms for e in repo.endpoints(scope(), "orders", at(0), at(15))}
+    assert found == {"/slow": pytest.approx(955), "/fast": pytest.approx(95)}
+
+
+def test_endpoints_need_route_labels(engine, repo):
+    add(engine, [{"t": 15 * i, "value": 10 * i} for i in range(3)])
+    assert repo.endpoints(scope(), "orders", at(0), at(30)) == []

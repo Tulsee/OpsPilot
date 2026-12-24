@@ -3,6 +3,7 @@ import type { components } from "./api-types";
 type S = components["schemas"];
 export type Incident = S["IncidentOut"];
 export type IncidentDetail = S["IncidentDetail"];
+export type Endpoints = S["EndpointsOut"];
 export type Investigation = S["InvestigationOut"];
 export type Evidence = S["EvidenceOut"];
 export type Report = S["ReportOut"];

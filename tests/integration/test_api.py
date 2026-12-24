@@ -328,3 +328,26 @@ def test_api_docs_page_loads_nothing_that_the_security_policy_blocks(make, tmp_p
     assert not re.search(r"<script(?![^>]*\bsrc=)", page.text)
     assert "/openapi.json" in c.get("/assets/api-docs/start.js").text
     assert "cdn." not in c.get("/redoc").text
+
+
+def test_incident_names_failing_and_slow_endpoints(make):
+    c, rt, s = make()
+    inc = first_incident(c)
+    r = c.get(f"{V1}/incidents/{inc['incident_id']}/endpoints").json()
+    assert r["slow_ms"] == next(x.absolute for x in rt.detection.rules if x.feature == "p95_ms")
+    assert r["measured"] >= len(r["items"]) > 0
+    assert "/orders" in {e["route"] for e in r["items"]}
+    for e in r["items"]:
+        assert e["service"] in inc["services"]
+        assert e["errors"] > 0 or e["p95_ms"] > r["slow_ms"]
+    assert c.get(f"{V1}/incidents/INC-9999/endpoints").status_code == 404
+
+
+def test_endpoints_cover_at_most_the_last_hour(make):
+    c, rt, s = make()
+    iid = first_incident(c)["incident_id"]
+    with session_scope(rt.engine) as db:
+        row = db.get_one(m.Incident, iid)
+        row.start_us = row.last_seen_us - 5 * 3600 * 1_000_000
+    r = c.get(f"{V1}/incidents/{iid}/endpoints").json()
+    assert parse_iso(r["end"]) - parse_iso(r["start"]) == timedelta(hours=1)

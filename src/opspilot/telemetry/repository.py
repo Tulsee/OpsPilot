@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any, NamedTuple
 
-from sqlalchemy import ColumnElement, Engine, func, select
+from sqlalchemy import ColumnElement, Engine, case, func, select
 
 from opspilot.catalog import ServiceEntry
 from opspilot.schemas.common import StrictModel, UtcDatetime
@@ -77,6 +77,14 @@ class MetricSummary:
     coverage: float
     digest: str
     reason: str | None = None
+
+
+@dataclass(frozen=True)
+class EndpointSummary:
+    route: str
+    requests: int
+    errors: int
+    p95_ms: float | None
 
 
 @dataclass(frozen=True)
@@ -248,6 +256,76 @@ class TelemetryRepository:
             out.append((t, self.summary(scope, service, signal, t, min(t + step, end))))
             t += step
         return out
+
+    def endpoints(
+        self, scope: TelemetryScope, service: str, start: datetime, end: datetime
+    ) -> list[EndpointSummary]:
+        """Requests, 5xx answers and p95 of every route that was called in (start, end]."""
+        requests: dict[str, float] = defaultdict(float)
+        errors: dict[str, float] = defaultdict(float)
+        for labels, _, _, n in self._increases(scope, service, "http_requests_total", start, end):
+            if route := labels.get("route"):
+                requests[route] += n
+                if str(labels.get("status")).startswith("5"):
+                    errors[route] += n
+        totals: dict[str, float] = defaultdict(float)
+        buckets: dict[str, dict[float, float]] = defaultdict(lambda: defaultdict(float))
+        metric = "http_request_duration_seconds"
+        for labels, statistic, le, n in self._increases(scope, service, metric, start, end):
+            if route := labels.get("route"):
+                if le is not None:
+                    buckets[route][le] += n
+                elif statistic == "count":
+                    totals[route] += n
+
+        def p95(route: str) -> float | None:
+            if totals[route] <= 0 or not buckets[route]:
+                return None
+            return round(histogram_quantile(0.95, buckets[route].items(), totals[route]) * 1000, 3)
+
+        return [
+            EndpointSummary(route, round(n), round(errors[route]), p95(route))
+            for route, n in sorted(requests.items())
+            if n > 0
+        ]
+
+    def _increases(
+        self, scope: TelemetryScope, service: str, metric: str, start: datetime, end: datetime
+    ) -> list[tuple[dict[str, Any], str, float | None, float]]:
+        """Labels, statistic, bucket and counter increase of each series, computed in the database.
+
+        Unlike ``increase``, a series that appears while others are already recorded counts from
+        zero: the first error of a route is what creates its series.
+        """
+        t = m.MetricSample
+        a, b = to_us(start), to_us(end)
+        previous = func.lag(t.value).over(
+            partition_by=(t.series_id, t.statistic), order_by=t.event_us
+        )
+        rows = (
+            select(
+                t.series_id, t.statistic, t.labels, t.bucket_le, t.event_us, t.value,
+                previous.label("previous"), func.min(t.event_us).over().label("first_us"),
+            )
+            .where(
+                *self._visible(t, scope), t.service == service, t.metric == metric,
+                t.event_us >= a - 2 * SCRAPE_SECONDS * 1_000_000, t.event_us <= b,
+            )
+            .subquery()
+        )  # fmt: skip
+        r = rows.c
+        step = case(
+            (r.previous.is_(None) & (r.event_us == r.first_us), 0.0),
+            (r.previous.is_(None) | (r.value < r.previous), r.value),
+            else_=r.value - r.previous,
+        )
+        q = (
+            select(r.labels, r.statistic, r.bucket_le, func.sum(step))
+            .where(r.event_us > a)
+            .group_by(r.series_id, r.statistic, r.labels, r.bucket_le)
+        )
+        with self.engine.connect() as c:
+            return [(x[0], x[1], x[2], x[3]) for x in c.execute(q)]
 
     def log_templates(
         self,

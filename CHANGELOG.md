@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The incident page lists the failing and slow endpoints of the affected services.
 - Failing calls to services outside the catalog, such as a payment provider, are now part of an investigation.
 - Guide and ready-made files for connecting a Node.js or FastAPI project. One file measures all requests, database
   queries and outgoing calls without changes to the code.

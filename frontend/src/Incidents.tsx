@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, newKey, type Incident, type IncidentDetail, type Run, type Services } from "./api";
-import { cause, DISPOSITIONS, SIGNALS, utcTime, words } from "./format";
+import { api, newKey, type Endpoints, type Incident, type IncidentDetail, type Run, type Services } from "./api";
+import { cause, DISPOSITIONS, quantity, SIGNALS, utcTime, words } from "./format";
 import { Signals } from "./Signals";
 import { Loaded, Problem, Status, useApi, When } from "./ui";
 
@@ -122,6 +122,38 @@ function StartInvestigation({ d }: { d: IncidentDetail }) {
 
 type Act = (path: string, body: Record<string, unknown>) => void;
 
+function EndpointList({ id }: { id: string }) {
+  const query = useApi<Endpoints>(`/incidents/${id}/endpoints`, 30_000);
+  return (
+    <Loaded query={query}>
+      {(e) => {
+        if (!e.measured) return <p className="empty">No requests were measured per endpoint in this incident.</p>;
+        const several = new Set(e.items.map((r) => r.service)).size > 1;
+        const limit = e.slow_ms === null ? "" : `, or whose slowest 5% took more than ${quantity(e.slow_ms, "ms")}`;
+        return (
+          <>
+            {!e.items.length ? <p className="empty">None of the {e.measured} endpoints called in this incident failed or was slow.</p> : (
+              <div className="scroll"><table><thead><tr>{several && <th>Service</th>}<th>Endpoint</th><th>State</th><th>Requests</th><th>Errors</th><th>Response time, p95</th></tr></thead><tbody>
+                {e.items.map((r) => (
+                  <tr key={`${r.service} ${r.route}`}>
+                    {several && <td>{r.service}</td>}
+                    <td className="wrap"><code>{r.route}</code></td>
+                    <td>{r.errors > 0 && <Status value="high" label="Failing" />} {e.slow_ms !== null && (r.p95_ms ?? 0) > e.slow_ms && <Status value="medium" label="Slow" />}</td>
+                    <td>{r.requests}</td>
+                    <td>{r.errors > 0 ? `${r.errors} (${quantity(r.error_rate, "ratio")})` : "0"}</td>
+                    <td>{quantity(r.p95_ms, "ms")}</td>
+                  </tr>
+                ))}
+              </tbody></table></div>
+            )}
+            <p className="soft">{e.hidden > 0 && `${e.hidden} more not shown. `}Endpoints that answered with 5xx{limit}. From {utcTime(e.start)} to {utcTime(e.end)} UTC, at most the last hour of the incident.</p>
+          </>
+        );
+      }}
+    </Loaded>
+  );
+}
+
 function Alerts({ d, act }: { d: IncidentDetail; act: Act }) {
   const [picked, setPicked] = useState<string[]>([]);
   const rows = d.alerts as Record<string, string>[];
@@ -216,6 +248,10 @@ export function IncidentPage() {
                 <section>
                   <h2>Measurements</h2>
                   <Signals runId={d.run_id} services={Object.keys(d.topology)} start={d.interval.data_start!} end={d.interval.data_end!} band={[Date.parse(d.start), Date.parse(d.last_seen)]} bandLabel="Incident interval" />
+                </section>
+                <section>
+                  <h2>Failing and slow endpoints</h2>
+                  <EndpointList id={d.incident_id} />
                 </section>
                 <section>
                   <h2>Alerts</h2>

@@ -151,6 +151,26 @@ class IncidentDetail(IncidentOut):
     cause_options: list[str]
 
 
+class EndpointOut(BaseModel):
+    service: str
+    route: str
+    requests: int
+    errors: int
+    error_rate: float
+    p95_ms: float | None
+
+
+class EndpointsOut(BaseModel):
+    """Failing endpoints first, then slow ones. Healthy endpoints are only counted."""
+
+    start: datetime
+    end: datetime
+    slow_ms: float | None
+    measured: int
+    hidden: int
+    items: list[EndpointOut]
+
+
 class SplitRequest(StrictModel):
     version: int
     alert_ids: Annotated[

@@ -190,3 +190,30 @@ test("the evidence list can be filtered by type", async () => {
   await userEvent.selectOptions(screen.getByLabelText("Type"), "metric_comparison");
   expect(screen.queryByText("orders logged 12 timeouts")).toBeNull();
 });
+
+test("an incident names its failing and slow endpoints", async () => {
+  const at = { start: T, end: "2026-12-01T10:09:00Z", slow_ms: 500 };
+  routes["/incidents/INC-0001/endpoints"] = { ...at, measured: 9, hidden: 1, items: [
+    { service: "orders", route: "/offers/:id", requests: 50, errors: 47, error_rate: 0.94, p95_ms: 20 },
+    { service: "orders", route: "/report", requests: 8, errors: 0, error_rate: 0, p95_ms: 2100 },
+  ] };
+  open("/incidents/INC-0001");
+  const failing = (await screen.findByText("/offers/:id")).closest("tr")!;
+  expect(within(failing).getByText("47 (94.0%)")).toBeTruthy();
+  expect(within(failing).getByText("Failing")).toBeTruthy();
+  const slow = screen.getByText("/report").closest("tr")!;
+  expect(within(slow).getByText("Slow")).toBeTruthy();
+  expect(within(slow).queryByText("Failing")).toBeNull();
+  expect(screen.getByText(/1 more/)).toBeTruthy();
+});
+
+test("healthy endpoints and missing endpoint measurements are told apart", async () => {
+  const none = { start: T, end: T, slow_ms: 500, hidden: 0, items: [] };
+  routes["/incidents/INC-0001/endpoints"] = { ...none, measured: 9 };
+  open("/incidents/INC-0001");
+  await screen.findByText(/None of the 9 endpoints/);
+  cleanup();
+  routes["/incidents/INC-0001/endpoints"] = { ...none, measured: 0 };
+  open("/incidents/INC-0001");
+  await screen.findByText(/No requests were measured per endpoint/);
+});
